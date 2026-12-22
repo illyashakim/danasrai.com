@@ -1,0 +1,584 @@
+import type { Env } from './env.d.ts';
+import {
+  DEFAULT_CAMPAIGN_CONFIG,
+  isAllowedGoogleRedirectUrl,
+  isAllowedGoogleSheetUrl,
+  parseAndSanitizeConfigCsv,
+  type CampaignConfig,
+} from './lib/config.ts';
+import { validateDonationInput } from './lib/validation.ts';
+import {
+  createBillplzBill,
+  fetchBillplzBill,
+  getBillplzEnvMode,
+  parseBillplzTimestampToUtcIso,
+  verifyCallbackSignature,
+  verifyRedirectSignature,
+} from './lib/billplz.ts';
+import {
+  createPendingDonation,
+  getDonationByBillId,
+  getLiveDonationStats,
+  logDonationToGas,
+  markDonationFailed,
+  markDonationPaidIdempotent,
+  type PublicSupporter,
+} from './lib/donations-repo.ts';
+
+export interface StatsApiResponse {
+  source: 'sheet' | 'fallback';
+  collected_rm: number;
+  target_rm: number;
+  progress_pct: number;
+  remaining_rm: number;
+  physical_progress_pct: number;
+  billplz_delta_rm: number;
+  billplz_donor_count: number;
+  lot_price_rm: number;
+  fpx_tip_rm: number;
+  urgency_text: string;
+  banner_active: boolean;
+  banner_text: string;
+  last_updated_label: string;
+  supporters: PublicSupporter[];
+}
+
+export interface ReceiptApiResponse {
+  bill_id: string;
+  status: 'paid' | 'failed' | 'pending';
+  donation_rm: number;
+  fee_tip_rm: number;
+  total_rm: number;
+  donor_name: string;
+  niat_type: 'self' | 'arwah_parent';
+  niat_name: string | null;
+  paid_at: string | null;
+  ads_conversion_send_to: string | null;
+}
+
+const MAX_CSV_BYTES = 64 * 1024;
+const MAX_DONATE_JSON_BYTES = 8 * 1024;
+const FETCH_TIMEOUT_MS = 5000;
+const MAX_REDIRECTS = 3;
+const SHEET_EDGE_CACHE_TTL = 1800;
+const STATS_EDGE_CACHE_TTL = 60;
+const SHEET_CACHE_KEY_URL = 'https://infaq.danasrai.com/__internal/sheet-config';
+const STATS_CACHE_KEY_URL = 'https://infaq.danasrai.com/api/stats';
+
+const API_SECURITY_HEADERS: Record<string, string> = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+function getDefaultCache(): Cache | null {
+  try {
+    const c = (globalThis as unknown as { caches?: { default?: Cache } }).caches;
+    return c?.default ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function jsonResponse(
+  payload: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      ...API_SECURITY_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new Error('Upstream payload exceeded safety limit');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder('utf-8').decode(merged);
+}
+
+async function fetchGoogleSheetCsvSafely(
+  initialUrl: string,
+  fetchImpl: typeof fetch,
+): Promise<string> {
+  if (!isAllowedGoogleSheetUrl(initialUrl)) {
+    throw new Error('Rejected disallowed Google Sheet URL');
+  }
+
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const response = await fetchImpl(currentUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: { Accept: 'text/csv, text/plain;q=0.9' },
+    });
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (response.body) await response.body.cancel();
+      if (!location) throw new Error('Redirect missing Location header');
+      const nextUrl = new URL(location, currentUrl).toString();
+      if (!isAllowedGoogleRedirectUrl(nextUrl)) {
+        throw new Error('Blocked redirect to disallowed host');
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+
+    if (!response.ok) {
+      if (response.body) await response.body.cancel();
+      throw new Error(`Google Sheet returned HTTP ${response.status}`);
+    }
+
+    return await readBoundedText(response, MAX_CSV_BYTES);
+  }
+
+  throw new Error('Exceeded maximum redirects fetching Google Sheet');
+}
+
+async function loadCampaignConfig(
+  env: Env,
+  ctx: ExecutionContext,
+  fetchImpl: typeof fetch,
+): Promise<{ source: 'sheet' | 'fallback'; config: CampaignConfig }> {
+  const sheetUrl = (env.GOOGLE_SHEET_CSV_URL ?? '').trim();
+  if (!sheetUrl) {
+    return { source: 'fallback', config: DEFAULT_CAMPAIGN_CONFIG };
+  }
+
+  const cache = getDefaultCache();
+  const cacheKey = new Request(SHEET_CACHE_KEY_URL, { method: 'GET' });
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      const parsed = (await cached.json()) as { source: 'sheet' | 'fallback'; config: CampaignConfig };
+      return parsed;
+    }
+  }
+
+  try {
+    const csvText = await fetchGoogleSheetCsvSafely(sheetUrl, fetchImpl);
+    const config = parseAndSanitizeConfigCsv(csvText);
+    const result = { source: 'sheet' as const, config };
+    if (cache) {
+      const cacheRes = new Response(JSON.stringify(result), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': `public, max-age=${SHEET_EDGE_CACHE_TTL}`,
+        },
+      });
+      ctx.waitUntil(cache.put(cacheKey, cacheRes));
+    }
+    return result;
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: 'config_sheet_fetch_failed',
+        message: err instanceof Error ? err.message : 'Unknown error',
+      }),
+    );
+    return { source: 'fallback', config: DEFAULT_CAMPAIGN_CONFIG };
+  }
+}
+
+function buildAdsConversionSendTo(env: Env): string | null {
+  const id = (env.GOOGLE_ADS_ID ?? '').trim();
+  const label = (env.GOOGLE_ADS_CONVERSION_LABEL ?? '').trim();
+  if (!id || !label) return null;
+  return `${id}/${label}`;
+}
+
+async function purgeStatsCache(ctx: ExecutionContext): Promise<void> {
+  const cache = getDefaultCache();
+  if (!cache) return;
+  ctx.waitUntil(cache.delete(new Request(STATS_CACHE_KEY_URL, { method: 'GET' })));
+}
+
+async function handleStats(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  fetchImpl: typeof fetch,
+): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return jsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'GET, HEAD' });
+  }
+
+  const cache = getDefaultCache();
+  const cacheKey = new Request(STATS_CACHE_KEY_URL, { method: 'GET' });
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      return request.method === 'HEAD'
+        ? new Response(null, { status: cached.status, headers: cached.headers })
+        : cached;
+    }
+  }
+
+  const { source, config } = await loadCampaignConfig(env, ctx, fetchImpl);
+  let deltaSen = 0;
+  let donorCount = 0;
+  let supporters: PublicSupporter[] = [];
+
+  try {
+    if (env.DB) {
+      const live = await getLiveDonationStats(env.DB, config.base_cutoff_utc);
+      deltaSen = live.delta_sen;
+      donorCount = live.donor_count;
+      supporters = live.supporters;
+    }
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: 'd1_stats_failed',
+        message: err instanceof Error ? err.message : 'Unknown D1 error',
+      }),
+    );
+  }
+
+  const baseSen = Math.round(config.base_collected_rm * 100);
+  const collectedSen = baseSen + deltaSen;
+  const collectedRm = Number((collectedSen / 100).toFixed(2));
+  const deltaRm = Number((deltaSen / 100).toFixed(2));
+  const remainingRm = Number(Math.max(0, config.target_rm - collectedRm).toFixed(2));
+  const progressPct =
+    config.target_rm > 0
+      ? Number(Math.min(100, (collectedRm / config.target_rm) * 100).toFixed(1))
+      : 0;
+
+  const payload: StatsApiResponse = {
+    source,
+    collected_rm: collectedRm,
+    target_rm: config.target_rm,
+    progress_pct: progressPct,
+    remaining_rm: remainingRm,
+    physical_progress_pct: config.physical_progress_pct,
+    billplz_delta_rm: deltaRm,
+    billplz_donor_count: donorCount,
+    lot_price_rm: config.lot_price_rm,
+    fpx_tip_rm: config.fpx_tip_rm,
+    urgency_text: config.urgency_text,
+    banner_active: config.banner_active,
+    banner_text: config.banner_text,
+    last_updated_label: config.last_updated_label,
+    supporters,
+  };
+
+  const response = jsonResponse(payload, 200, {
+    'Cache-Control': `public, max-age=30, s-maxage=${STATS_EDGE_CACHE_TTL}, stale-while-revalidate=120`,
+  });
+
+  if (cache) {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  }
+
+  return request.method === 'HEAD'
+    ? new Response(null, { status: response.status, headers: response.headers })
+    : response;
+}
+
+async function handleDonate(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  fetchImpl: typeof fetch,
+  now: () => Date,
+): Promise<Response> {
+  if (request.method !== 'POST') {
+    return jsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'POST' });
+  }
+
+  const apiKey = (env.BILLPLZ_API_KEY ?? '').trim();
+  const collectionId = (env.BILLPLZ_COLLECTION_ID ?? '').trim();
+  if (!apiKey || !collectionId) {
+    return jsonResponse(
+      { error: 'Gerbang pembayaran Billplz belum dikonfigurasikan.' },
+      503,
+      { 'Cache-Control': 'no-store' },
+    );
+  }
+
+  let rawBody = '';
+  try {
+    rawBody = await readBoundedText(new Response(request.body), MAX_DONATE_JSON_BYTES);
+  } catch {
+    return jsonResponse({ error: 'Saiz data terlalu besar.' }, 413, { 'Cache-Control': 'no-store' });
+  }
+
+  let parsedBody: unknown;
+  try {
+    parsedBody = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse({ error: 'Format JSON tidak sah.' }, 400, { 'Cache-Control': 'no-store' });
+  }
+
+  if (parsedBody && typeof parsedBody === 'object' && 'website' in parsedBody) {
+    const honeypot = String((parsedBody as Record<string, unknown>).website ?? '').trim();
+    if (honeypot.length > 0) {
+      return jsonResponse({ error: 'Permintaan tidak sah.' }, 400, { 'Cache-Control': 'no-store' });
+    }
+  }
+
+  const { config } = await loadCampaignConfig(env, ctx, fetchImpl);
+  const validated = validateDonationInput(parsedBody, config.fpx_tip_rm);
+  if (!validated.ok) {
+    return jsonResponse({ error: validated.error }, 400, { 'Cache-Control': 'no-store' });
+  }
+
+  const origin = new URL(request.url).origin;
+  const envMode = getBillplzEnvMode(env.BILLPLZ_ENV);
+  const lotPrice = config.lot_price_rm > 0 ? config.lot_price_rm : 200;
+  const donationRm = validated.data.donation_sen / 100;
+  const lotLabel =
+    donationRm >= lotPrice && donationRm % lotPrice === 0
+      ? ` (${donationRm / lotPrice} Lot Wakaf)`
+      : '';
+
+  try {
+    const bill = await createBillplzBill(
+      {
+        collectionId,
+        apiKey,
+        envMode,
+        amountSen: validated.data.total_sen,
+        name: validated.data.donor_name,
+        email: validated.data.donor_email,
+        mobile: validated.data.donor_phone,
+        description: `Infaq Pembinaan SRAI Kulim${lotLabel}`,
+        callbackUrl: `${origin}/api/billplz/callback`,
+        redirectUrl: `${origin}/terima-kasih`,
+        reference1Label: 'Niat',
+        reference1:
+          validated.data.niat_type === 'arwah_parent'
+            ? 'Wakaf Ibu Bapa/Arwah'
+            : 'Infaq Pembinaan',
+      },
+      fetchImpl,
+    );
+
+    if (env.DB) {
+      await createPendingDonation(env.DB, bill.id, bill.url, validated.data, now().toISOString());
+    }
+
+    return jsonResponse(
+      { bill_id: bill.id, checkout_url: bill.url },
+      200,
+      { 'Cache-Control': 'no-store' },
+    );
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: 'billplz_create_failed',
+        message: err instanceof Error ? err.message : 'Unknown Billplz error',
+      }),
+    );
+    return jsonResponse(
+      { error: 'Sambungan ke Billplz terganggu buat sementara. Sila cuba lagi atau gunakan akaun Bank Islam.' },
+      502,
+      { 'Cache-Control': 'no-store' },
+    );
+  }
+}
+
+async function handleBillplzCallback(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  fetchImpl: typeof fetch,
+  now: () => Date,
+): Promise<Response> {
+  if (request.method !== 'POST') {
+    return jsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'POST' });
+  }
+
+  const xSigKey = (env.BILLPLZ_X_SIGNATURE_KEY ?? '').trim();
+  if (!xSigKey) {
+    return jsonResponse({ error: 'X-Signature key not configured' }, 503);
+  }
+
+  const rawText = await request.text();
+  const formParams = new URLSearchParams(rawText);
+  const fields: Record<string, string> = {};
+  for (const [k, v] of formParams.entries()) {
+    fields[k] = v;
+  }
+
+  const validSig = await verifyCallbackSignature(fields, xSigKey);
+  if (!validSig) {
+    return jsonResponse({ error: 'Invalid X-Signature' }, 403, { 'Cache-Control': 'no-store' });
+  }
+
+  const billId = (fields.id ?? '').trim();
+  if (!billId) {
+    return jsonResponse({ error: 'Missing bill id' }, 400);
+  }
+
+  const isPaid = fields.paid === 'true';
+  if (env.DB) {
+    if (isPaid) {
+      const paidAtUtc = parseBillplzTimestampToUtcIso(fields.paid_at) ?? now().toISOString();
+      const { transitioned } = await markDonationPaidIdempotent(env.DB, billId, paidAtUtc);
+      if (transitioned) {
+        await purgeStatsCache(ctx);
+        const record = await getDonationByBillId(env.DB, billId);
+        if (record) {
+          ctx.waitUntil(logDonationToGas(env.DB, record, env, fetchImpl, now));
+        }
+      }
+    } else {
+      await markDonationFailed(env.DB, billId);
+    }
+  }
+
+  return jsonResponse({ ok: true }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleReceipt(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  fetchImpl: typeof fetch,
+  now: () => Date,
+): Promise<Response> {
+  if (request.method !== 'GET') {
+    return jsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'GET' });
+  }
+
+  const xSigKey = (env.BILLPLZ_X_SIGNATURE_KEY ?? '').trim();
+  if (!xSigKey) {
+    return jsonResponse({ error: 'X-Signature key not configured' }, 503, { 'Cache-Control': 'no-store' });
+  }
+
+  const url = new URL(request.url);
+  const id = (url.searchParams.get('billplz[id]') ?? url.searchParams.get('id') ?? '').trim();
+  const paid = (url.searchParams.get('billplz[paid]') ?? url.searchParams.get('paid') ?? '').trim();
+  const paidAtRaw = (url.searchParams.get('billplz[paid_at]') ?? url.searchParams.get('paid_at') ?? '').trim();
+  const xSignature = (
+    url.searchParams.get('billplz[x_signature]') ??
+    url.searchParams.get('x_signature') ??
+    ''
+  ).trim();
+
+  const validSig = await verifyRedirectSignature(
+    { id, paid_at: paidAtRaw, paid, x_signature: xSignature },
+    xSigKey,
+  );
+  if (!validSig) {
+    return jsonResponse({ error: 'Tandatangan resit tidak sah.' }, 403, { 'Cache-Control': 'no-store' });
+  }
+
+  let record = env.DB ? await getDonationByBillId(env.DB, id) : null;
+
+  // Handle callback race condition: signed redirect confirms paid=true while D1 still pending
+  if (record && record.status === 'pending' && paid === 'true') {
+    const apiKey = (env.BILLPLZ_API_KEY ?? '').trim();
+    if (apiKey) {
+      try {
+        const remote = await fetchBillplzBill(id, apiKey, getBillplzEnvMode(env.BILLPLZ_ENV), fetchImpl);
+        if (remote.paid) {
+          const paidAtUtc =
+            parseBillplzTimestampToUtcIso(remote.paid_at ?? paidAtRaw) ?? now().toISOString();
+          const { transitioned } = await markDonationPaidIdempotent(env.DB, id, paidAtUtc);
+          record = await getDonationByBillId(env.DB, id);
+          if (transitioned && record) {
+            await purgeStatsCache(ctx);
+            ctx.waitUntil(logDonationToGas(env.DB, record, env, fetchImpl, now));
+          }
+        }
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: 'receipt_billplz_reconcile_failed',
+            bill_id: id,
+            message: err instanceof Error ? err.message : 'Unknown error',
+          }),
+        );
+      }
+    }
+  }
+
+  if (!record) {
+    return jsonResponse({ error: 'Rekod sumbangan tidak ditemui.' }, 404, { 'Cache-Control': 'no-store' });
+  }
+
+  const responsePayload: ReceiptApiResponse = {
+    bill_id: record.billplz_bill_id,
+    status: record.status,
+    donation_rm: Number((record.donation_sen / 100).toFixed(2)),
+    fee_tip_rm: Number((record.fee_tip_sen / 100).toFixed(2)),
+    total_rm: Number((record.total_sen / 100).toFixed(2)),
+    donor_name: record.donor_name,
+    niat_type: record.niat_type,
+    niat_name: record.niat_name,
+    paid_at: record.paid_at,
+    ads_conversion_send_to: record.status === 'paid' ? buildAdsConversionSendTo(env) : null,
+  };
+
+  return jsonResponse(responsePayload, 200, { 'Cache-Control': 'no-store' });
+}
+
+export function createWorkerHandler(deps?: {
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+}): ExportedHandler<Env> {
+  const fetchImpl = deps?.fetchImpl ?? fetch;
+  const now = deps?.now ?? (() => new Date());
+
+  return {
+    async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+      const url = new URL(request.url);
+
+      if (url.pathname === '/api/stats') {
+        return handleStats(request, env, ctx, fetchImpl);
+      }
+      if (url.pathname === '/api/donate') {
+        return handleDonate(request, env, ctx, fetchImpl, now);
+      }
+      if (url.pathname === '/api/billplz/callback') {
+        return handleBillplzCallback(request, env, ctx, fetchImpl, now);
+      }
+      if (url.pathname === '/api/receipt') {
+        return handleReceipt(request, env, ctx, fetchImpl, now);
+      }
+      if (url.pathname.startsWith('/api/')) {
+        return jsonResponse({ error: 'Not Found' }, 404, { 'Cache-Control': 'no-store' });
+      }
+
+      return env.ASSETS.fetch(request);
+    },
+  };
+}
+
+export default createWorkerHandler();
