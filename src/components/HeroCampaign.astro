@@ -1,0 +1,186 @@
+---
+import { DEFAULT_CAMPAIGN_CONFIG } from '../lib/config';
+import { GALLERY_PHOTOS, INSTITUTION } from '../data/campaign';
+
+const collectedRm = DEFAULT_CAMPAIGN_CONFIG.base_collected_rm;
+const targetRm = DEFAULT_CAMPAIGN_CONFIG.target_rm;
+const remainingRm = Math.max(0, targetRm - collectedRm);
+const progressPct = Math.min(100, Number(((collectedRm / targetRm) * 100).toFixed(1)));
+const featuredPhoto = GALLERY_PHOTOS[0];
+const thumbPhotos = GALLERY_PHOTOS.slice(0, 6);
+
+const formatRm = (n: number) =>
+  `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const formatRmCompact = (n: number) =>
+  `RM${(n / 1_000_000).toFixed(2)} juta`;
+---
+
+<section class="bg-white border-b border-slate-200/80">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+    <!-- Verified Institution Pill + Headline -->
+    <div class="mb-6">
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#1e2a78]/10 text-[#1e2a78] px-3 py-1 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#0d9488]"></span>
+          Berdaftar JHEAIK {INSTITUTION.jheaikReg}
+        </span>
+        <span class="inline-flex items-center rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-3 py-1 text-xs font-semibold">
+          Rangkaian Sekolah Musleh
+        </span>
+        <span class="inline-flex items-center rounded-full bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 text-xs font-semibold">
+          1 Lot Wakaf = RM200
+        </span>
+      </div>
+
+      <h1 class="font-display font-extrabold text-2xl sm:text-4xl text-[#17205e] tracking-tight leading-tight max-w-4xl">
+        {INSTITUTION.tagline}: Dana Pembinaan Kompleks Baharu SRAI Kulim
+      </h1>
+      <p class="mt-2.5 text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed">
+        Sokongan infaq dan wakaf anda membantu ratusan murid berpindah dari 6 lot kedai sempit ke kompleks sekolah tetap 4 tingkat yang kondusif, selamat, dan melahirkan generasi Qurani.
+      </p>
+    </div>
+
+    <!-- LaunchGood-Style 2-Column Split Hero -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+      <!-- Left: Media Showcase -->
+      <div class="lg:col-span-7">
+        <div class="relative rounded-2xl overflow-hidden bg-slate-900 shadow-md border border-slate-200 aspect-[16/10]">
+          <img
+            id="hero-main-img"
+            src={featuredPhoto.src}
+            alt={featuredPhoto.alt}
+            class="w-full h-full object-cover"
+          />
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent p-4 sm:p-5">
+            <span
+              id="hero-main-date"
+              class="inline-block text-[11px] font-semibold uppercase tracking-wider bg-teal-500/90 text-white px-2.5 py-0.5 rounded-full mb-1.5"
+            >
+              {featuredPhoto.dateLabel}
+            </span>
+            <p id="hero-main-caption" class="text-white text-xs sm:text-sm font-medium leading-snug">
+              {featuredPhoto.caption}
+            </p>
+          </div>
+        </div>
+
+        <!-- Thumbnail Strip -->
+        <div class="mt-3 grid grid-cols-6 gap-2" role="list" aria-label="Galeri foto tapak pembinaan">
+          {thumbPhotos.map((photo, idx) => (
+            <button
+              type="button"
+              data-gallery-thumb
+              data-src={photo.src}
+              data-alt={photo.alt}
+              data-caption={photo.caption}
+              data-date={photo.dateLabel}
+              aria-label={`Lihat foto: ${photo.alt}`}
+              class={`rounded-xl overflow-hidden border-2 aspect-[4/3] bg-slate-100 transition-all ${
+                idx === 0 ? 'border-[#0d9488] ring-2 ring-teal-500/20' : 'border-transparent hover:border-slate-300'
+              }`}
+            >
+              <img src={photo.src} alt={photo.alt} loading="lazy" class="w-full h-full object-cover" />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- Right: LaunchGood Progress & Primary Action Card -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-lg shadow-slate-900/5 p-5 sm:p-6">
+        <div class="inline-flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200/90 text-amber-900 px-3 py-2 text-xs font-semibold mb-4 w-full">
+          <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+          <span id="urgency-pill-text">{DEFAULT_CAMPAIGN_CONFIG.urgency_text}</span>
+        </div>
+
+        <div>
+          <p
+            id="progress-amount"
+            class="font-display font-extrabold text-3xl sm:text-4xl text-[#17205e] tabular-nums tracking-tight"
+          >
+            {formatRm(collectedRm)}
+          </p>
+          <p class="mt-1 text-sm text-slate-600">
+            terkumpul daripada sasaran <strong id="target-amount" class="text-slate-900">{formatRmCompact(targetRm)}</strong>
+          </p>
+        </div>
+
+        <!-- Teal Progress Bar -->
+        <div class="mt-4">
+          <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+            <div
+              id="progress-bar-fill"
+              class="h-full rounded-full bg-gradient-to-r from-[#1e2a78] via-[#0d9488] to-[#14b8a6] transition-all duration-500"
+              style={`width: ${progressPct}%`}
+            ></div>
+          </div>
+          <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+            <span><strong id="progress-pct" class="text-[#0d9488] tabular-nums">{progressPct}%</strong> dicapai</span>
+            <span>Kemaskini: <strong id="last-updated-label" class="text-slate-700">{DEFAULT_CAMPAIGN_CONFIG.last_updated_label}</strong></span>
+          </div>
+        </div>
+
+        <!-- 3 Compact Key Stats -->
+        <div class="mt-5 grid grid-cols-3 gap-2.5 border-y border-slate-100 py-4 text-center">
+          <div class="bg-slate-50 rounded-xl p-2.5">
+            <p id="remaining-amount" class="font-display font-bold text-sm sm:text-base text-[#17205e] tabular-nums">
+              {formatRmCompact(remainingRm)}
+            </p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Baki Diperlukan</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5">
+            <p id="physical-pct" class="font-display font-bold text-sm sm:text-base text-[#0d9488] tabular-nums">
+              {DEFAULT_CAMPAIGN_CONFIG.physical_progress_pct}%
+            </p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Binaan Fizikal</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5">
+            <p id="live-donor-count" class="font-display font-bold text-sm sm:text-base text-slate-900 tabular-nums">
+              Online
+            </p>
+            <p class="text-[11px] text-slate-500 mt-0.5">FPX Billplz</p>
+          </div>
+        </div>
+
+        <!-- Primary LaunchGood CTAs -->
+        <div class="mt-5 space-y-2.5">
+          <a
+            href="#sumbang"
+            class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-base py-3.5 px-5 shadow-md shadow-teal-900/10 transition-colors"
+          >
+            <span>Sumbang Sekarang</span>
+            <span aria-hidden="true">→</span>
+          </a>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              id="share-wa-btn"
+              class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm py-2.5 px-3 transition-colors"
+            >
+              <span>Kongsi WhatsApp</span>
+            </button>
+            <button
+              type="button"
+              id="copy-link-btn"
+              class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm py-2.5 px-3 transition-colors"
+            >
+              <span id="copy-link-label">Salin Pautan</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Organizer Trust Line -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="/images/logo-srai.png" alt="SRAI Kulim" width="28" height="28" class="w-7 h-7 rounded-full object-contain shrink-0" />
+            <div class="min-w-0">
+              <p class="font-semibold text-slate-800 truncate">{INSTITUTION.schoolFullName}</p>
+              <p class="truncate">Kulim, Kedah • Akaun Pembangunan Rasmi</p>
+            </div>
+          </div>
+          <a href="/projek" class="text-[#0d9488] hover:underline font-semibold shrink-0">Profil →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

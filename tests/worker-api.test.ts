@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import type { D1Database, ExecutionContext, Fetcher } from '@cloudflare/workers-types';
 import {
   buildCallbackSignatureSource,
   buildRedirectSignatureSource,

@@ -1,0 +1,268 @@
+---
+import { GIVING_LEVELS, INSTITUTION } from '../data/campaign';
+---
+
+<aside id="sumbang" class="scroll-mt-20 lg:sticky lg:top-20">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-lg shadow-slate-900/5 overflow-hidden">
+    <!-- Mode Switcher: Infaq/Wakaf (Billplz) vs Zakat LHDN (muzakki.my) -->
+    <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50" role="tablist" aria-label="Pilih jenis sumbangan">
+      <button
+        type="button"
+        role="tab"
+        id="mode-tab-infaq"
+        aria-selected="true"
+        class="py-3.5 px-3 text-xs sm:text-sm font-bold text-[#17205e] bg-white border-b-2 border-[#0d9488] transition-colors"
+      >
+        Infaq &amp; Wakaf (FPX)
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="mode-tab-zakat"
+        aria-selected="false"
+        class="py-3.5 px-3 text-xs sm:text-sm font-semibold text-slate-600 hover:text-[#17205e] border-b-2 border-transparent transition-colors"
+      >
+        Zakat (Rebat LHDN)
+      </button>
+    </div>
+
+    <!-- Panel 1: Infaq / Wakaf via Billplz -->
+    <div id="infaq-tab-panel" class="p-5 sm:p-6">
+      <div class="mb-4">
+        <h2 class="font-display font-bold text-lg text-[#17205e]">Pilih Tingkat Sumbangan</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Kadar semasa: <strong>1 Lot Wakaf = RM200</strong>. Bayaran terus melalui FPX Billplz.</p>
+      </div>
+
+      <!-- 6 LaunchGood-Style Giving Levels -->
+      <div class="grid grid-cols-2 gap-2.5" id="giving-levels-grid">
+        {GIVING_LEVELS.map((level) => (
+          <button
+            type="button"
+            data-giving-level
+            data-amount={level.amountRm}
+            class={`relative text-left rounded-xl border p-3 transition-all hover:border-[#0d9488] ${
+              level.featured
+                ? 'giving-card-active border-[#0d9488]'
+                : 'border-slate-200 bg-white'
+            }`}
+          >
+            {level.badge && (
+              <span class="inline-block mb-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 text-[10px] font-bold">
+                ★ {level.badge}
+              </span>
+            )}
+            <p class="font-display font-extrabold text-lg text-[#17205e] tabular-nums leading-tight">
+              RM{level.amountRm.toLocaleString('en-MY')}
+            </p>
+            <p class="text-xs font-bold text-[#0d9488] mt-0.5">{level.title}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">{level.subtitle}</p>
+          </button>
+        ))}
+      </div>
+
+      <!-- Checkout Form -->
+      <form id="donation-form" class="mt-4 space-y-4" novalidate>
+        <!-- Custom Amount -->
+        <div>
+          <label for="custom-amount-input" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Atau masukkan amaun bebas (RM — minimum RM10)
+          </label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">RM</span>
+            <input
+              id="custom-amount-input"
+              name="donation_rm"
+              type="number"
+              min="10"
+              max="30000"
+              step="1"
+              value="200"
+              inputmode="decimal"
+              class="w-full rounded-xl border border-slate-300 pl-11 pr-4 py-2.5 text-base font-bold text-[#17205e] tabular-nums focus:border-[#0d9488]"
+              required
+            />
+          </div>
+        </div>
+
+        <!-- Niat Wakaf Selector -->
+        <fieldset class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5">
+          <legend class="text-xs font-bold text-[#17205e] px-1">Niat Sumbangan</legend>
+          <label class="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 cursor-pointer">
+            <input type="radio" name="niat_type" value="self" checked class="mt-0.5 accent-[#0d9488]" />
+            <span>Untuk diri sendiri &amp; keluarga</span>
+          </label>
+          <label class="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 cursor-pointer">
+            <input type="radio" name="niat_type" value="arwah_parent" class="mt-0.5 accent-[#0d9488]" />
+            <span>Wakaf atas nama Ibu / Bapa / Arwah</span>
+          </label>
+
+          <div id="niat-name-wrapper" class="hidden pt-1">
+            <label for="niat-name-input" class="block text-xs font-semibold text-slate-700 mb-1">
+              Nama Ibu / Bapa / Arwah (tertera pada resit peribadi sahaja)
+            </label>
+            <input
+              id="niat-name-input"
+              name="niat_name"
+              type="text"
+              maxlength="120"
+              placeholder="Contoh: Allahyarham Hj. Ismail bin Ali"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            />
+            <p class="mt-1 text-[11px] text-slate-500">
+              Dirahsiakan daripada suapan awam demi privasi keluarga.
+            </p>
+          </div>
+        </fieldset>
+
+        <!-- Donor Details -->
+        <div class="space-y-3">
+          <div>
+            <label for="donor-name-input" class="block text-xs font-semibold text-slate-700 mb-1">
+              Nama Penuh <span class="text-rose-600">*</span>
+            </label>
+            <input
+              id="donor-name-input"
+              name="donor_name"
+              type="text"
+              maxlength="100"
+              autocomplete="name"
+              placeholder="Nama penuh anda"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
+              required
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="donor-email-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                Emel (untuk resit)
+              </label>
+              <input
+                id="donor-email-input"
+                name="donor_email"
+                type="email"
+                maxlength="160"
+                autocomplete="email"
+                placeholder="nama@emel.com"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label for="donor-phone-input" class="block text-xs font-semibold text-slate-700 mb-1">
+                No. Telefon (MY)
+              </label>
+              <input
+                id="donor-phone-input"
+                name="donor_phone"
+                type="tel"
+                maxlength="20"
+                autocomplete="tel"
+                placeholder="012-3456789"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 -mt-1.5">
+            Isi sekurang-kurangnya emel atau no. telefon untuk penghantaran resit Billplz.
+          </p>
+        </div>
+
+        <!-- Privacy & Optional FPX Fee Coverage -->
+        <div class="space-y-2.5 pt-1">
+          <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+            <input id="anonymous-checkbox" name="is_anonymous" type="checkbox" class="mt-0.5 rounded accent-[#0d9488]" />
+            <span>Sembunyikan nama saya di senarai Penderma Terkini (papar sebagai <strong>Hamba Allah</strong>)</span>
+          </label>
+
+          <label class="flex items-start gap-2.5 rounded-xl bg-teal-50/70 border border-teal-200/80 p-3 text-xs text-slate-800 cursor-pointer">
+            <input id="fpx-tip-checkbox" name="cover_fpx_fee" type="checkbox" class="mt-0.5 rounded accent-[#0d9488]" />
+            <span>
+              Tambah <strong id="fpx-tip-label">RM1.50</strong> untuk tanggung caj transaksi FPX supaya 100% infaq sampai ke SRAI
+            </span>
+          </label>
+        </div>
+
+        <!-- Anti-spam honeypot -->
+        <div class="hidden" aria-hidden="true">
+          <label for="website-hp">Website</label>
+          <input id="website-hp" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <!-- Transparent Breakdown -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5 tabular-nums">
+          <div class="flex justify-between text-slate-600">
+            <span>Sumbangan Infaq / Wakaf</span>
+            <span id="summary-infaq" class="font-semibold text-slate-900">RM200.00</span>
+          </div>
+          <div id="summary-tip-row" class="hidden flex justify-between text-slate-600">
+            <span>Tanggung Caj FPX (opsyenal)</span>
+            <span id="summary-tip" class="font-semibold text-slate-900">RM1.50</span>
+          </div>
+          <div class="flex justify-between pt-1.5 border-t border-slate-200 text-sm font-bold text-[#17205e]">
+            <span>Jumlah Bayaran</span>
+            <span id="summary-total">RM200.00</span>
+          </div>
+        </div>
+
+        <!-- Inline Error Banner -->
+        <div
+          id="form-error-box"
+          role="alert"
+          class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium px-3.5 py-2.5"
+        ></div>
+
+        <!-- Submit Button -->
+        <button
+          id="donate-submit-btn"
+          type="submit"
+          class="w-full rounded-xl bg-[#0d9488] hover:bg-[#0f766e] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base py-3.5 px-5 shadow-md shadow-teal-900/15 transition-colors"
+        >
+          Teruskan ke Pembayaran FPX (RM200.00)
+        </button>
+
+        <p class="text-[11px] text-center text-slate-500 leading-relaxed">
+          Transaksi diproses secara selamat melalui gerbang rasmi <strong>Billplz (FPX)</strong> terus ke {INSTITUTION.bankAccountName}.
+        </p>
+      </form>
+    </div>
+
+    <!-- Panel 2: Zakat LHDN 100% -> muzakki.my (NO Billplz form) -->
+    <div id="zakat-tab-panel" class="hidden p-5 sm:p-6 space-y-4">
+      <div class="rounded-2xl srai-islamic-pattern text-white p-5 space-y-2.5">
+        <span class="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">
+          Wakil Amil Rasmi LZNK • Kod Ejen {INSTITUTION.zakatAgentCode}
+        </span>
+        <h2 class="font-display font-bold text-xl leading-snug">
+          Bayar Zakat &amp; Layak Rebat Cukai LHDN 100%
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+          Setiap bayaran zakat melalui saluran rasmi Wakil Amil SRAI Kulim melayakkan anda menerima resit rasmi Lembaga Zakat Negeri Kedah (LZNK) untuk rebat cukai LHDN di bawah Akta Cukai Pendapatan 1967, di samping menyokong dana pendidikan SRAI Kulim.
+        </p>
+      </div>
+
+      <div class="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-950 leading-relaxed">
+        <strong>Nota Penting:</strong> Bayaran Billplz di tab Infaq/Wakaf masuk terus ke akaun pembinaan dan <strong>tidak</strong> menjana resit rasmi Zakat LZNK. Untuk Zakat + rebat LHDN, sila gunakan portal rasmi Zakat SRAI kami di bawah.
+      </div>
+
+      <div class="space-y-2.5">
+        <a
+          href={INSTITUTION.muzakkiUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-sm sm:text-base py-3.5 px-5 shadow-md transition-colors"
+        >
+          <span>Kira &amp; Bayar Zakat di Muzakki.my</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <a
+          href={INSTITUTION.jomZakatUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#17205e] font-semibold text-xs sm:text-sm py-3 px-4 transition-colors"
+        >
+          <span>Terus ke Portal JomZakat Kedah ({INSTITUTION.zakatAgentCode}) ↗</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</aside>

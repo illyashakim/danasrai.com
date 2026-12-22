@@ -1,0 +1,78 @@
+---
+import { INSTITUTION } from '../data/campaign';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  noindex?: boolean;
+}
+
+const { title, description, canonicalPath, noindex = false } = Astro.props;
+const siteOrigin = 'https://infaq.danasrai.com';
+const canonicalUrl = new URL(canonicalPath, siteOrigin).toString();
+const ogImageUrl = `${siteOrigin}/og-image.jpg`;
+
+const orgJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'EducationalOrganization',
+  name: INSTITUTION.schoolFullName,
+  url: siteOrigin,
+  logo: `${siteOrigin}/images/logo-srai.png`,
+  telephone: INSTITUTION.phoneDisplay,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'No. 132, Jalan Putra 8, Pusat Perniagaan Putra, Kelang Lama',
+    addressLocality: 'Kulim',
+    addressRegion: 'Kedah',
+    postalCode: '09000',
+    addressCountry: 'MY',
+  },
+  sameAs: [INSTITUTION.schoolWebsiteUrl, INSTITUTION.fbProjectUrl, INSTITUTION.fbSchoolUrl, INSTITUTION.muzakkiUrl],
+};
+---
+
+<!doctype html>
+<html lang="ms">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ms_MY" />
+    <meta property="og:site_name" content={INSTITUTION.brandName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+
+    <script type="application/ld+json" set:html={JSON.stringify(orgJsonLd)} />
+    <script async src={`https://www.googletagmanager.com/gtag/js?id=${INSTITUTION.googleAdsId}`}></script>
+    <script src="../scripts/gtag-init.ts"></script>
+  </head>
+  <body class="min-h-screen bg-[#fbfbf9] text-slate-900 antialiased selection:bg-teal-100 selection:text-indigo-950">
+    <slot />
+  </body>
+</html>
