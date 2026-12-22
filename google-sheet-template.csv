@@ -1,0 +1,11 @@
+key,value,penerangan
+base_collected_rm,4016613.76,Jumlah rasmi terkumpul keseluruhan (termasuk Bank Islam manual QR dan Billplz terdahulu) sehingga base_cutoff_iso
+base_cutoff_iso,2026-12-22T00:00:00+08:00,Tarikh/masa mula kiraan D1 (format ISO-8601 +08:00 atau Z)
+target_rm,7250000,Sasaran keseluruhan kempen (RM)
+physical_progress_pct,85,Peratusan kemajuan binaan fizikal tapak
+lot_price_rm,200,Harga rujukan 1 Lot Wakaf (RM)
+fpx_tip_rm,1.50,Amaun opsyenal tanggung caj FPX (RM)
+urgency_text,"85% sudah siap — sokongan anda bantu pembinaan terus berjalan lancar",Teks urgency pill pada kad progress
+banner_active,false,Kawalan bar pengumuman atas (true/false)
+banner_text,,Teks bar pengumuman atas
+last_updated_label,Disember 2026,Label tarikh penyelarasan akaun
