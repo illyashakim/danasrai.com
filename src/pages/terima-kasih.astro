@@ -1,0 +1,141 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import FooterAndStickyBar from '../components/FooterAndStickyBar.astro';
+import { INSTITUTION } from '../data/campaign';
+---
+
+<Layout
+  title="Terima Kasih Atas Sumbangan Anda — Dana SRAI Kulim"
+  description="Resit pengesahan sumbangan Infaq & Wakaf pembinaan Sekolah Rendah Islam Al-Islah (SRAI) Kulim."
+  canonicalPath="/terima-kasih"
+  noindex={true}
+>
+  <Header activePath="/" />
+
+  <main class="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+    <!-- Loading State -->
+    <div id="receipt-loading" class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-sm">
+      <div class="w-10 h-10 rounded-full border-4 border-teal-200 border-t-[#0d9488] animate-spin mx-auto"></div>
+      <h1 class="font-display font-bold text-lg text-[#17205e]">Mengesahkan Transaksi Billplz…</h1>
+      <p class="text-sm text-slate-500">Sila tunggu sebentar sementara kami menyemak status resit anda.</p>
+    </div>
+
+    <!-- Verified Paid Receipt Card -->
+    <article
+      id="receipt-verified"
+      class="hidden print-card bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden"
+    >
+      <div class="srai-islamic-pattern text-white p-6 sm:p-8 text-center space-y-2">
+        <div class="w-14 h-14 rounded-full bg-teal-400/20 border-2 border-teal-300 flex items-center justify-center mx-auto text-2xl font-bold text-teal-100">
+          ✓
+        </div>
+        <p class="text-xs uppercase tracking-widest text-teal-200 font-semibold">Sumbangan Disahkan</p>
+        <h1 class="font-display font-extrabold text-2xl sm:text-3xl">Jazakumullahu Khairan Kathira!</h1>
+        <p class="text-xs sm:text-sm text-slate-200 max-w-md mx-auto">
+          Terima kasih kerana bersama membina kompleks baharu {INSTITUTION.schoolFullName}.
+        </p>
+      </div>
+
+      <div class="p-6 sm:p-8 space-y-6">
+        <!-- Private Niat Wakaf / Arwah Dedication Box -->
+        <div id="receipt-niat-box" class="hidden rounded-2xl bg-teal-50 border border-teal-200 p-4 sm:p-5 space-y-1.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-[#0d9488]">Niat Wakaf Khas</p>
+          <p class="text-sm sm:text-base font-bold text-[#17205e]">
+            Wakaf atas nama: <span id="receipt-niat-name"></span>
+          </p>
+          <p class="text-xs sm:text-sm text-slate-700 italic leading-relaxed">
+            “Ya Allah, terimalah amal wakaf ini, limpahkanlah rahmat, keampunan dan pahala jariah yang mengalir berterusan buat nama yang diniatkan serta seluruh ahli keluarga penyumbang. Amin.”
+          </p>
+        </div>
+
+        <!-- Receipt Details Table -->
+        <dl class="divide-y divide-slate-100 text-sm">
+          <div class="py-3 flex justify-between gap-4">
+            <dt class="text-slate-500">No. Rujukan Billplz</dt>
+            <dd id="receipt-bill-id" class="font-mono font-semibold text-slate-900"></dd>
+          </div>
+          <div class="py-3 flex justify-between gap-4">
+            <dt class="text-slate-500">Nama Penyumbang</dt>
+            <dd id="receipt-donor-name" class="font-semibold text-slate-900 text-right"></dd>
+          </div>
+          <div class="py-3 flex justify-between gap-4">
+            <dt class="text-slate-500">Tarikh &amp; Masa (MYT)</dt>
+            <dd id="receipt-paid-at" class="font-medium text-slate-900 text-right tabular-nums"></dd>
+          </div>
+          <div class="py-3 flex justify-between gap-4">
+            <dt class="text-slate-500">Sumbangan Infaq / Wakaf</dt>
+            <dd id="receipt-donation-rm" class="font-semibold text-slate-900 tabular-nums"></dd>
+          </div>
+          <div id="receipt-tip-row" class="hidden py-3 flex justify-between gap-4">
+            <dt class="text-slate-500">Tanggung Caj FPX</dt>
+            <dd id="receipt-tip-rm" class="font-medium text-slate-700 tabular-nums"></dd>
+          </div>
+          <div class="py-3.5 flex justify-between gap-4 text-base font-bold text-[#17205e]">
+            <dt>Jumlah Dibayar</dt>
+            <dd id="receipt-total-rm" class="tabular-nums"></dd>
+          </div>
+          <div class="py-3 flex justify-between gap-4">
+            <dt class="text-slate-500">Penerima</dt>
+            <dd class="font-semibold text-slate-900 text-right">{INSTITUTION.bankAccountName}</dd>
+          </div>
+        </dl>
+
+        <p class="text-xs text-slate-500 leading-relaxed bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
+          Resit rasmi transaksi turut dihantar oleh Billplz ke emel atau SMS anda. Nota: Sumbangan ini ialah Infaq/Wakaf Pembinaan (bukan resit rebat cukai Zakat LZNK).
+        </p>
+
+        <!-- Actions -->
+        <div class="flex flex-col sm:flex-row gap-3 pt-1 no-print">
+          <button
+            type="button"
+            id="print-receipt-btn"
+            class="flex-1 rounded-xl bg-[#1e2a78] hover:bg-[#17205e] text-white font-semibold text-sm py-3 px-4 transition-colors"
+          >
+            Cetak / Simpan Resit (PDF)
+          </button>
+          <button
+            type="button"
+            id="receipt-share-wa-btn"
+            class="flex-1 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-semibold text-sm py-3 px-4 transition-colors"
+          >
+            Ajak Rakan di WhatsApp
+          </button>
+        </div>
+
+        <div class="text-center pt-1 no-print">
+          <a href="/" class="text-xs font-semibold text-[#0d9488] hover:underline">
+            ← Kembali ke Halaman Kempen
+          </a>
+        </div>
+      </div>
+    </article>
+
+    <!-- Fallback / Unverified State -->
+    <div id="receipt-fallback" class="hidden bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-4 shadow-sm">
+      <h1 class="font-display font-bold text-xl text-[#17205e]">Maklumat Resit Tidak Ditemui</h1>
+      <p id="receipt-fallback-msg" class="text-sm text-slate-600 leading-relaxed">
+        Pautan resit ini memerlukan parameter pengesahan terus daripada Billplz. Jika anda baru sahaja selesai membuat bayaran, sila semak resit rasmi dalam emel atau SMS anda.
+      </p>
+      <div class="flex flex-wrap justify-center gap-3 pt-2">
+        <a
+          href="/"
+          class="rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-semibold text-sm px-5 py-2.5"
+        >
+          Kembali ke Halaman Utama
+        </a>
+        <a
+          href={INSTITUTION.whatsappMainUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm px-5 py-2.5"
+        >
+          Hubungi PIC (WhatsApp)
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <FooterAndStickyBar showStickyMobileBar={false} />
+  <script src="../scripts/receipt-app.ts"></script>
+</Layout>

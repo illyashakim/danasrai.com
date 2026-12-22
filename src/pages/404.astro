@@ -1,0 +1,40 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import FooterAndStickyBar from '../components/FooterAndStickyBar.astro';
+---
+
+<Layout
+  title="Halaman Tidak Ditemui (404) — Dana SRAI Kulim"
+  description="Halaman yang anda cari tidak ditemui."
+  canonicalPath="/404"
+  noindex={true}
+>
+  <Header activePath="/" />
+
+  <main class="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-5">
+    <p class="font-display font-extrabold text-6xl text-[#1e2a78]/20">404</p>
+    <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-[#17205e]">
+      Maaf, Halaman Tidak Ditemui
+    </h1>
+    <p class="text-sm sm:text-base text-slate-600">
+      Pautan mungkin telah dialihkan atau tidak wujud. Anda boleh kembali ke halaman kempen utama atau membaca profil penuh projek pembinaan SRAI Kulim.
+    </p>
+    <div class="flex flex-wrap justify-center gap-3 pt-2">
+      <a
+        href="/"
+        class="rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-sm px-5 py-3 transition-colors"
+      >
+        Ke Halaman Kempen Utama
+      </a>
+      <a
+        href="/projek"
+        class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#17205e] font-semibold text-sm px-5 py-3 transition-colors"
+      >
+        Tentang Sekolah &amp; Projek
+      </a>
+    </div>
+  </main>
+
+  <FooterAndStickyBar showStickyMobileBar={false} />
+</Layout>

@@ -458,3 +458,5 @@ initDonationForm();
 initCopyAndShare();
 updateCheckoutSummary();
 void hydrateStats();
+
+export {};

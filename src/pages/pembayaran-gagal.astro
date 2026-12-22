@@ -1,0 +1,82 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import FooterAndStickyBar from '../components/FooterAndStickyBar.astro';
+import { INSTITUTION } from '../data/campaign';
+---
+
+<Layout
+  title="Pembayaran Tidak Berjaya — Dana SRAI Kulim"
+  description="Transaksi FPX Billplz anda tidak dapat diselesaikan. Cuba semula atau gunakan akaun rasmi Bank Islam / DuitNow QR SRAI Kulim."
+  canonicalPath="/pembayaran-gagal"
+  noindex={true}
+>
+  <Header activePath="/" />
+
+  <main class="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+      <div class="bg-amber-50 border-b border-amber-200 p-6 sm:p-8 text-center space-y-2">
+        <div class="w-12 h-12 rounded-full bg-amber-100 border border-amber-300 flex items-center justify-center mx-auto text-xl font-bold text-amber-800">
+          !
+        </div>
+        <h1 class="font-display font-extrabold text-2xl text-[#17205e]">
+          Pembayaran Tidak Berjaya atau Dibatalkan
+        </h1>
+        <p class="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+          Jangan risau — transaksi anda tidak diselesaikan dan tiada potongan berjaya direkodkan. Jika terdapat potongan sementara oleh bank, ia akan dipulangkan secara automatik mengikut prosedur FPX.
+        </p>
+      </div>
+
+      <div class="p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <a
+            href="/#sumbang"
+            class="flex-1 inline-flex items-center justify-center rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-sm py-3.5 px-5 transition-colors"
+          >
+            Cuba Semula Sumbangan FPX →
+          </a>
+          <a
+            href={INSTITUTION.whatsappMainUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex-1 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#17205e] font-semibold text-sm py-3.5 px-5 transition-colors"
+          >
+            Perlukan Bantuan? WhatsApp PIC
+          </a>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-[#fbfbf9] p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+          <div class="space-y-2">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#0d9488]">
+              Alternatif Pindahan Manual / QR
+            </p>
+            <p class="font-display font-bold text-base text-[#17205e]">{INSTITUTION.bankName}</p>
+            <p class="text-xs text-slate-600">{INSTITUTION.bankAccountName}</p>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <code class="text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 tabular-nums">
+                {INSTITUTION.bankAccountNumber}
+              </code>
+              <button
+                type="button"
+                id="copy-bank-btn"
+                class="rounded-lg bg-[#1e2a78] hover:bg-[#17205e] text-white text-xs font-semibold px-3 py-2"
+              >
+                <span id="copy-bank-label">Salin No. Akaun</span>
+              </button>
+            </div>
+          </div>
+
+          <img
+            src={INSTITUTION.duitNowQrImage}
+            alt="DuitNow QR Akaun Pembangunan SRAI Kulim"
+            loading="lazy"
+            class="w-36 h-auto rounded-xl border border-slate-200 bg-white p-1.5 shrink-0"
+          />
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <FooterAndStickyBar showStickyMobileBar={false} />
+  <script src="../scripts/campaign-app.ts"></script>
+</Layout>
