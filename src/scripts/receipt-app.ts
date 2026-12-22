@@ -1,3 +1,10 @@
+declare global {
+  interface Window {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
 interface ReceiptResponse {
   bill_id: string;
   status: 'paid' | 'failed' | 'pending';

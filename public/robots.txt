@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /projek
+Disallow: /api/
+Disallow: /terima-kasih
+Disallow: /pembayaran-gagal
+
+Sitemap: https://infaq.danasrai.com/sitemap.xml
