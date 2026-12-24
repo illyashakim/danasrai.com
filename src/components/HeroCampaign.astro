@@ -104,15 +104,15 @@ const formatRmCompact = (n: number) =>
           </p>
         </div>
 
-        <!-- Teal Progress Bar -->
+        <!-- Teal Progress Bar (CSP-safe native progress element) -->
         <div class="mt-4">
-          <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
-            <div
-              id="progress-bar-fill"
-              class="h-full rounded-full bg-gradient-to-r from-[#1e2a78] via-[#0d9488] to-[#14b8a6] transition-all duration-500"
-              style={`width: ${progressPct}%`}
-            ></div>
-          </div>
+          <progress
+            id="progress-bar-fill"
+            class="srai-progress"
+            value={progressPct}
+            max="100"
+            aria-label="Kemajuan dana terkumpul"
+          ></progress>
           <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
             <span><strong id="progress-pct" class="text-[#0d9488] tabular-nums">{progressPct}%</strong> dicapai</span>
             <span>Kemaskini: <strong id="last-updated-label" class="text-slate-700">{DEFAULT_CAMPAIGN_CONFIG.last_updated_label}</strong></span>

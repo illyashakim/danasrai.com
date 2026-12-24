@@ -32,7 +32,42 @@ const ALLOWED_SHEET_HOSTS = new Set([
 export function toUtcIso(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const parsed = new Date(trimmed);
+
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?\s*(Z|[+-]\d{2}:?\d{2})$/i.exec(
+      trimmed,
+    );
+  if (!match) return null;
+
+  const [, yStr, mStr, dStr, hStr, minStr, sStr, msStr, tzRaw] = match;
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  const hour = Number(hStr);
+  const minute = Number(minStr);
+  const second = Number(sStr);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+
+  // Reject impossible calendar rollovers like 2026-02-30
+  const checkCal = new Date(Date.UTC(year, month - 1, day));
+  if (
+    checkCal.getUTCFullYear() !== year ||
+    checkCal.getUTCMonth() !== month - 1 ||
+    checkCal.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const tzNorm =
+    tzRaw.toUpperCase() === 'Z'
+      ? 'Z'
+      : tzRaw.includes(':')
+        ? tzRaw
+        : `${tzRaw.slice(0, 3)}:${tzRaw.slice(3)}`;
+  const iso = `${yStr}-${mStr}-${dStr}T${hStr}:${minStr}:${sStr}${msStr ? `.${msStr}` : ''}${tzNorm}`;
+  const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return null;
   return parsed.toISOString();
 }

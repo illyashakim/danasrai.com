@@ -322,9 +322,10 @@ async function handleDonate(
 
   const apiKey = (env.BILLPLZ_API_KEY ?? '').trim();
   const collectionId = (env.BILLPLZ_COLLECTION_ID ?? '').trim();
-  if (!apiKey || !collectionId) {
+  const xSigKey = (env.BILLPLZ_X_SIGNATURE_KEY ?? '').trim();
+  if (!apiKey || !collectionId || !xSigKey || !env.DB) {
     return jsonResponse(
-      { error: 'Gerbang pembayaran Billplz belum dikonfigurasikan.' },
+      { error: 'Gerbang pembayaran Billplz belum dikonfigurasikan sepenuhnya.' },
       503,
       { 'Cache-Control': 'no-store' },
     );
@@ -388,9 +389,7 @@ async function handleDonate(
       fetchImpl,
     );
 
-    if (env.DB) {
-      await createPendingDonation(env.DB, bill.id, bill.url, validated.data, now().toISOString());
-    }
+    await createPendingDonation(env.DB, bill.id, bill.url, validated.data, now().toISOString());
 
     return jsonResponse(
       { bill_id: bill.id, checkout_url: bill.url },
@@ -424,8 +423,8 @@ async function handleBillplzCallback(
   }
 
   const xSigKey = (env.BILLPLZ_X_SIGNATURE_KEY ?? '').trim();
-  if (!xSigKey) {
-    return jsonResponse({ error: 'X-Signature key not configured' }, 503);
+  if (!xSigKey || !env.DB) {
+    return jsonResponse({ error: 'Callback service not configured' }, 503, { 'Cache-Control': 'no-store' });
   }
 
   const rawText = await request.text();
@@ -445,21 +444,44 @@ async function handleBillplzCallback(
     return jsonResponse({ error: 'Missing bill id' }, 400);
   }
 
+  const expectedCollection = (env.BILLPLZ_COLLECTION_ID ?? '').trim();
+  const cbCollection = (fields.collection_id ?? '').trim();
+  if (expectedCollection && cbCollection && cbCollection !== expectedCollection) {
+    return jsonResponse({ error: 'Collection mismatch' }, 403, { 'Cache-Control': 'no-store' });
+  }
+
   const isPaid = fields.paid === 'true';
-  if (env.DB) {
-    if (isPaid) {
-      const paidAtUtc = parseBillplzTimestampToUtcIso(fields.paid_at) ?? now().toISOString();
-      const { transitioned } = await markDonationPaidIdempotent(env.DB, billId, paidAtUtc);
-      if (transitioned) {
-        await purgeStatsCache(ctx);
-        const record = await getDonationByBillId(env.DB, billId);
-        if (record) {
-          ctx.waitUntil(logDonationToGas(env.DB, record, env, fetchImpl, now));
+  if (isPaid) {
+    const existing = await getDonationByBillId(env.DB, billId);
+    if (existing) {
+      const paidAmountRaw = fields.paid_amount ?? fields.amount ?? '';
+      if (paidAmountRaw !== '') {
+        const paidAmountSen = Number(paidAmountRaw);
+        if (!Number.isFinite(paidAmountSen) || paidAmountSen < existing.total_sen) {
+          console.error(
+            JSON.stringify({
+              event: 'billplz_amount_mismatch',
+              bill_id: billId,
+              expected_sen: existing.total_sen,
+              received_sen: paidAmountSen,
+            }),
+          );
+          return jsonResponse({ error: 'Amount mismatch' }, 400, { 'Cache-Control': 'no-store' });
         }
       }
-    } else {
-      await markDonationFailed(env.DB, billId);
     }
+
+    const paidAtUtc = parseBillplzTimestampToUtcIso(fields.paid_at) ?? now().toISOString();
+    const { transitioned } = await markDonationPaidIdempotent(env.DB, billId, paidAtUtc);
+    if (transitioned) {
+      await purgeStatsCache(ctx);
+      const record = await getDonationByBillId(env.DB, billId);
+      if (record) {
+        ctx.waitUntil(logDonationToGas(env.DB, record, env, fetchImpl, now));
+      }
+    }
+  } else {
+    await markDonationFailed(env.DB, billId);
   }
 
   return jsonResponse({ ok: true }, 200, { 'Cache-Control': 'no-store' });
@@ -501,13 +523,17 @@ async function handleReceipt(
 
   let record = env.DB ? await getDonationByBillId(env.DB, id) : null;
 
-  // Handle callback race condition: signed redirect confirms paid=true while D1 still pending
-  if (record && record.status === 'pending' && paid === 'true') {
+  // Handle callback race condition (including failed -> paid retries): signed redirect confirms paid=true
+  if (record && record.status !== 'paid' && paid === 'true') {
     const apiKey = (env.BILLPLZ_API_KEY ?? '').trim();
+    const expectedCollection = (env.BILLPLZ_COLLECTION_ID ?? '').trim();
     if (apiKey) {
       try {
         const remote = await fetchBillplzBill(id, apiKey, getBillplzEnvMode(env.BILLPLZ_ENV), fetchImpl);
-        if (remote.paid) {
+        const collectionOk = !expectedCollection || !remote.collection_id || remote.collection_id === expectedCollection;
+        const settledSen = Number(remote.paid_amount || remote.amount || 0);
+        const amountOk = settledSen >= record.total_sen;
+        if (remote.paid && collectionOk && amountOk) {
           const paidAtUtc =
             parseBillplzTimestampToUtcIso(remote.paid_at ?? paidAtRaw) ?? now().toISOString();
           const { transitioned } = await markDonationPaidIdempotent(env.DB, id, paidAtUtc);

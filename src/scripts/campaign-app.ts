@@ -135,8 +135,8 @@ async function hydrateStats(): Promise<void> {
     const targetEl = document.getElementById('target-amount');
     if (targetEl) targetEl.textContent = formatRmMillions(data.target_rm);
 
-    const barEl = document.getElementById('progress-bar-fill');
-    if (barEl) barEl.style.width = `${Math.min(100, Math.max(0, data.progress_pct))}%`;
+    const barEl = document.getElementById('progress-bar-fill') as HTMLProgressElement | null;
+    if (barEl) barEl.value = Math.min(100, Math.max(0, data.progress_pct));
 
     const pctEl = document.getElementById('progress-pct');
     if (pctEl) pctEl.textContent = `${data.progress_pct}%`;

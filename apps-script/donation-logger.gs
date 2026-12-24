@@ -68,20 +68,21 @@ function doPost(e) {
 
     var paidDate = payload.paid_at_utc ? new Date(payload.paid_at_utc) : new Date();
     var formattedMyt = Utilities.formatDate(paidDate, 'Asia/Kuala_Lumpur', 'yyyy-MM-dd HH:mm:ss');
+    var phoneRaw = String(payload.donor_phone || '').trim();
 
     sheet.appendRow([
       formattedMyt,
-      billId,
-      String(payload.donor_name || ''),
-      String(payload.display_name || ''),
+      safeCell(billId),
+      safeCell(payload.donor_name),
+      safeCell(payload.display_name),
       payload.is_anonymous ? 'Ya' : 'Tidak',
       Number(payload.donation_rm || 0),
       Number(payload.fee_tip_rm || 0),
       Number(payload.total_rm || 0),
       payload.niat_type === 'arwah_parent' ? 'Wakaf Ibu Bapa / Arwah' : 'Diri Sendiri & Keluarga',
-      String(payload.niat_name || ''),
-      String(payload.donor_email || ''),
-      String(payload.donor_phone || ''),
+      safeCell(payload.niat_name),
+      safeCell(payload.donor_email),
+      phoneRaw ? "'" + phoneRaw.replace(/^'+/, '') : '',
     ]);
 
     return jsonOut({ ok: true });
@@ -92,6 +93,11 @@ function doPost(e) {
       lock.releaseLock();
     } catch (_) {}
   }
+}
+
+function safeCell(value) {
+  var s = String(value == null ? '' : value);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
 function jsonOut(obj) {

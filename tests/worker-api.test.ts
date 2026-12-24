@@ -496,4 +496,124 @@ describe('Worker API: stats, donate, callback idempotency, receipt race conditio
     assert.equal(cbRes.status, 200);
     assert.equal(gasAttempts, 1);
   });
+
+  it('Final Review fixes: fail-closed DB/X-Sig, collection/amount verification, failed->paid receipt race, and GAS HTTP 200 ok:false', async () => {
+    const db = createMockD1();
+    const workerNoDb = createWorkerHandler();
+    const noDbEnv = createBaseEnv(db, { DB: undefined as unknown as D1Database });
+    const ctxNoDb = createMockCtx();
+
+    // Fail-closed POST /api/donate when DB missing -> 503
+    const donateNoDb = await workerNoDb.fetch!(
+      new Request('https://infaq.danasrai.com/api/donate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ donation_rm: 50, donor_name: 'Ali', donor_email: 'a@b.co' }),
+      }),
+      noDbEnv,
+      ctxNoDb.ctx,
+    );
+    assert.equal(donateNoDb.status, 503);
+
+    // Fail-closed POST /api/donate when BILLPLZ_X_SIGNATURE_KEY missing -> 503
+    const noSigEnv = createBaseEnv(db, { BILLPLZ_X_SIGNATURE_KEY: '' });
+    const donateNoSig = await workerNoDb.fetch!(
+      new Request('https://infaq.danasrai.com/api/donate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ donation_rm: 50, donor_name: 'Ali', donor_email: 'a@b.co' }),
+      }),
+      noSigEnv,
+      ctxNoDb.ctx,
+    );
+    assert.equal(donateNoSig.status, 503);
+
+    // Fail-closed callback when collection_id mismatches -> 403
+    db.rows.set('bill_retry_1', {
+      billplz_bill_id: 'bill_retry_1',
+      status: 'failed',
+      donation_sen: 20000,
+      fee_tip_sen: 0,
+      total_sen: 20000,
+      donor_name: 'Farah Nadia',
+      display_name: 'Farah N.',
+      is_anonymous: 0,
+      donor_email: 'farah@example.com',
+      donor_phone: null,
+      niat_type: 'self',
+      niat_name: null,
+      billplz_url: 'https://www.billplz-sandbox.com/bills/bill_retry_1',
+      created_at: '2026-12-22T04:00:00.000Z',
+      paid_at: null,
+      gas_logged_at: null,
+    });
+
+    const wrongColFields: Record<string, string> = {
+      id: 'bill_retry_1',
+      collection_id: 'col_other_merchant',
+      paid: 'true',
+      amount: '20000',
+      paid_amount: '20000',
+      paid_at: '2026-12-22 17:00:00 +0800',
+    };
+    const wrongColSig = await computeHmacSha256Hex(buildCallbackSignatureSource(wrongColFields), 'xsig_secret');
+    const env = createBaseEnv(db);
+    const wrongColRes = await workerNoDb.fetch!(
+      new Request('https://infaq.danasrai.com/api/billplz/callback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ ...wrongColFields, x_signature: wrongColSig }).toString(),
+      }),
+      env,
+      createMockCtx().ctx,
+    );
+    assert.equal(wrongColRes.status, 403);
+    assert.equal(db.rows.get('bill_retry_1')?.status, 'failed');
+
+    // failed -> paid reconciliation on /api/receipt + GAS HTTP 200 { ok: false } must NOT stamp gas_logged_at
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('/api/v3/bills/bill_retry_1')) {
+        return new Response(
+          JSON.stringify({
+            id: 'bill_retry_1',
+            collection_id: 'col_srai',
+            paid: true,
+            state: 'paid',
+            amount: 20000,
+            paid_amount: 20000,
+            url: 'https://www.billplz-sandbox.com/bills/bill_retry_1',
+            paid_at: '2026-12-22 17:05:00 +0800',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('script.google.com')) {
+        // Apps Script returns HTTP 200 even on auth failure!
+        return new Response(JSON.stringify({ ok: false, error: 'Unauthorized' }), { status: 200 });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    const worker = createWorkerHandler({ fetchImpl: mockFetch });
+    const paidAt = '2026-12-22 17:05:00 +0800';
+    const redirSig = await computeHmacSha256Hex(
+      buildRedirectSignatureSource({ id: 'bill_retry_1', paid_at: paidAt, paid: 'true' }),
+      'xsig_secret',
+    );
+    const ctxRetry = createMockCtx();
+    const retryRes = await worker.fetch!(
+      new Request(
+        `https://infaq.danasrai.com/api/receipt?billplz[id]=bill_retry_1&billplz[paid]=true&billplz[paid_at]=${encodeURIComponent(paidAt)}&billplz[x_signature]=${redirSig}`,
+      ),
+      env,
+      ctxRetry.ctx,
+    );
+    await ctxRetry.flush();
+    assert.equal(retryRes.status, 200);
+    const body = (await retryRes.json()) as Record<string, unknown>;
+    assert.equal(body.status, 'paid');
+    assert.equal(db.rows.get('bill_retry_1')?.status, 'paid');
+    assert.equal(db.rows.get('bill_retry_1')?.gas_logged_at, null);
+  });
 });

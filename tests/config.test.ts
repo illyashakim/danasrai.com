@@ -21,9 +21,12 @@ describe('config & anti-SSRF', () => {
     assert.equal(isAllowedGoogleRedirectUrl('https://googleusercontent.com.evil.com/x'), false);
   });
 
-  it('normalizes MYT +08:00 and UTC cutoff timestamps into UTC ISO-8601 (Review Focus #4)', () => {
+  it('normalizes MYT +08:00 and UTC cutoff timestamps and rejects timezone-less or rollover dates (Review Focus #4)', () => {
     assert.equal(toUtcIso('2026-12-22T00:00:00+08:00'), '2026-12-21T16:00:00.000Z');
     assert.equal(toUtcIso('2026-12-22T08:30:00Z'), '2026-12-22T08:30:00.000Z');
+    assert.equal(toUtcIso('2026-12-22 00:00:00'), null);
+    assert.equal(toUtcIso('2026-12-22'), null);
+    assert.equal(toUtcIso('2026-02-30T00:00:00+08:00'), null);
     assert.equal(toUtcIso('not-a-date'), null);
   });
 

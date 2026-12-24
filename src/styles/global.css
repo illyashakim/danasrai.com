@@ -47,6 +47,34 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+.srai-progress {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 0.75rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 0;
+  background-color: #f1f5f9;
+  display: block;
+}
+
+.srai-progress::-webkit-progress-bar {
+  background-color: #f1f5f9;
+  border-radius: 9999px;
+}
+
+.srai-progress::-webkit-progress-value {
+  background-image: linear-gradient(90deg, #1e2a78 0%, #0d9488 60%, #14b8a6 100%);
+  border-radius: 9999px;
+  transition: width 0.5s ease;
+}
+
+.srai-progress::-moz-progress-bar {
+  background-image: linear-gradient(90deg, #1e2a78 0%, #0d9488 60%, #14b8a6 100%);
+  border-radius: 9999px;
+}
+
 @media print {
   .no-print {
     display: none !important;
@@ -58,5 +86,16 @@ a:focus-visible {
   .print-card {
     box-shadow: none !important;
     border: 1px solid #cbd5e1 !important;
+  }
+  .print-card .srai-islamic-pattern {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #17205e !important;
+    border-bottom: 2px solid #0d9488 !important;
+  }
+  .print-card .srai-islamic-pattern p,
+  .print-card .srai-islamic-pattern div {
+    color: #17205e !important;
+    border-color: #0d9488 !important;
   }
 }

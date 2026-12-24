@@ -191,10 +191,29 @@ export async function logDonationToGas(
     });
 
     if (res.ok) {
-      await db
-        .prepare('UPDATE donations SET gas_logged_at = ? WHERE billplz_bill_id = ?')
-        .bind(now().toISOString(), record.billplz_bill_id)
-        .run();
+      const bodyText = await res.text().catch(() => '');
+      let gasOk = false;
+      try {
+        const parsedBody = JSON.parse(bodyText) as { ok?: unknown };
+        gasOk = parsedBody?.ok === true;
+      } catch {
+        gasOk = false;
+      }
+
+      if (gasOk) {
+        await db
+          .prepare('UPDATE donations SET gas_logged_at = ? WHERE billplz_bill_id = ?')
+          .bind(now().toISOString(), record.billplz_bill_id)
+          .run();
+      } else {
+        console.error(
+          JSON.stringify({
+            event: 'gas_log_app_error',
+            bill_id: record.billplz_bill_id,
+            snippet: bodyText.slice(0, 160),
+          }),
+        );
+      }
     } else {
       console.error(
         JSON.stringify({
