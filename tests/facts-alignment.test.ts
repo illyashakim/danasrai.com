@@ -14,6 +14,7 @@ import {
 } from '../src/data/campaign.ts';
 
 const distDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const MY_MOBILE_RE = /(?:\+?6?01\d)[-\s]?\d{3,4}[-\s]?\d{4}/;
 
 describe('verified SRAI facts data model', () => {
   it('exposes verified institutional registration, vision, mission, and dual addresses', () => {
@@ -48,8 +49,9 @@ describe('verified SRAI facts data model', () => {
     const proBonoFirms = PROJECT_CONSULTANTS.filter((c) => c.proBono).map((c) => c.firmName);
     assert.deepEqual(proBonoFirms, ['Perunding HB', 'Jurukur Hikmah']);
     const serialized = JSON.stringify(PROJECT_CONSULTANTS);
+    assert.equal(MY_MOBILE_RE.test('019-474 4220'), true, 'Guard regex must detect space-grouped Malaysian mobiles');
     assert.equal(/@/.test(serialized), false, 'Must not expose consultant personal emails');
-    assert.equal(/01\d[- ]?\d{7,8}/.test(serialized), false, 'Must not expose consultant personal mobile numbers');
+    assert.equal(MY_MOBILE_RE.test(serialized), false, 'Must not expose consultant personal mobile numbers');
     assert.equal(FOUNDATION_MILESTONES.length, 5);
   });
 });
@@ -77,13 +79,14 @@ describe('built HTML fact alignment on /projek', () => {
     assert.equal(projek.includes('98% lulus'), true);
     assert.equal(projek.includes('UPSRI'), true);
 
-    // Verified freehold land ownership (settled March 2021)
+    // Verified freehold land ownership (settled March 2021) + total acquisition cost
     assert.equal(projek.includes('H.S.(M) 16643'), true);
     assert.equal(projek.includes('PT 5370'), true);
     assert.equal(projek.includes('3.818 ekar'), true);
     assert.equal(projek.includes('1.545 hektar'), true);
     assert.equal(projek.includes('Pegangan Bebas'), true);
     assert.equal(projek.includes('18 Mac 2021'), true);
+    assert.equal(projek.includes('RM1,828,154.52'), true, 'Expected total acquisition cost RM1,828,154.52 on /projek');
 
     // Phase 1 vs Phase 2 areas & capacity
     assert.equal(projek.includes('5,213.50 m²'), true);
@@ -114,9 +117,13 @@ describe('built HTML fact alignment on /projek', () => {
     assert.equal(projek.includes(encodedSiteMap), true, 'Expected permanent site Google Maps link');
     assert.equal(projek.includes(encodedPremisesMap), true, 'Expected current premises Google Maps link');
 
-    // Privacy check: no consultant personal email domains leaked
-    assert.equal(projek.includes('@yahoo.com'), false);
-    assert.equal(projek.includes('@hotmail.com'), false);
+    // Privacy check: slice the rendered consultants governance section and ensure zero email or mobile PII
+    const tableStart = projek.indexOf('id="consultants-table-heading"');
+    const tableEnd = projek.indexOf('</table>', tableStart);
+    assert.ok(tableStart !== -1 && tableEnd !== -1, 'Expected consultants table section in /projek');
+    const consultantsSection = projek.slice(tableStart, tableEnd);
+    assert.equal(/@/.test(consultantsSection), false, 'Consultants table HTML must not contain email addresses');
+    assert.equal(MY_MOBILE_RE.test(consultantsSection), false, 'Consultants table HTML must not contain mobile numbers');
   });
 });
 

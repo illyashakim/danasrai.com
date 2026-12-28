@@ -291,7 +291,7 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
             <div>
               <dt class="text-slate-500 font-medium">Kos Perolehan Tanah (Selesai)</dt>
               <dd class="font-semibold text-slate-900 mt-0.5 tabular-nums">
-                {formatRm(LAND_FACTS.purchasePriceRm)} + Guaman/Setem {formatRm(LAND_FACTS.legalAndStampRm)} ({LAND_FACTS.settledDateLabel})
+                Jumlah {formatRm(LAND_FACTS.totalAcquisitionRm)} (Tanah {formatRm(LAND_FACTS.purchasePriceRm)} + Guaman/Setem {formatRm(LAND_FACTS.legalAndStampRm)} • {LAND_FACTS.settledDateLabel})
               </dd>
             </div>
             <div>
