@@ -108,9 +108,11 @@ describe('built HTML fact alignment on /projek', () => {
       assert.equal(projek.includes(name), true, `Expected /projek to include ${name}`);
     }
 
-    // Dual Google Maps links (permanent site + current rented premises)
-    assert.equal(projek.includes(INSTITUTION.siteMapsUrl), true, 'Expected permanent site Google Maps link');
-    assert.equal(projek.includes(INSTITUTION.mapsUrl), true, 'Expected current premises Google Maps link');
+    // Dual Google Maps links (permanent site + current rented premises; HTML attributes encode & as &amp;)
+    const encodedSiteMap = INSTITUTION.siteMapsUrl.replaceAll('&', '&amp;');
+    const encodedPremisesMap = INSTITUTION.mapsUrl.replaceAll('&', '&amp;');
+    assert.equal(projek.includes(encodedSiteMap), true, 'Expected permanent site Google Maps link');
+    assert.equal(projek.includes(encodedPremisesMap), true, 'Expected current premises Google Maps link');
 
     // Privacy check: no consultant personal email domains leaked
     assert.equal(projek.includes('@yahoo.com'), false);
