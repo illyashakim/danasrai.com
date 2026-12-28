@@ -3,7 +3,18 @@ import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import FooterAndStickyBar from '../components/FooterAndStickyBar.astro';
 import { DEFAULT_CAMPAIGN_CONFIG } from '../lib/config';
-import { GALLERY_PHOTOS, INSTITUTION, PICS, TIMELINE_UPDATES } from '../data/campaign';
+import {
+  CAPACITY_FACTS,
+  DEVELOPMENT_PHASES,
+  FLOOR_BREAKDOWN,
+  FOUNDATION_MILESTONES,
+  GALLERY_PHOTOS,
+  INSTITUTION,
+  LAND_FACTS,
+  PICS,
+  PROJECT_CONSULTANTS,
+  TIMELINE_UPDATES,
+} from '../data/campaign';
 
 const collectedRm = DEFAULT_CAMPAIGN_CONFIG.base_collected_rm;
 const targetRm = DEFAULT_CAMPAIGN_CONFIG.target_rm;
@@ -17,7 +28,7 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
 
 <Layout
   title="Tentang Sekolah & Projek Pembinaan — Dana SRAI Kulim"
-  description="Profil rasmi Sekolah Rendah Islam Al-Islah (SRAI) Kulim (JHEAIK 04/2017, Rangkaian Musleh), perkembangan pembinaan kompleks 4 tingkat, ketelusan akaun, galeri foto tapak dan 4 PIC rasmi."
+  description="Profil rasmi Sekolah Rendah Islam Al-Islah (SRAI) Kulim (JHEAIK 04/2017, Rangkaian IKRAM Musleh), fakta geran tanah kekal 3.818 ekar (PT 5370), kompleks 4 tingkat kapasiti 720 murid, senarai perunding berdaftar dan 4 PIC rasmi."
   canonicalPath="/projek"
 >
   <Header activePath="/projek" />
@@ -32,17 +43,20 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
               No. Pendaftaran JHEAIK: {INSTITUTION.jheaikReg}
             </span>
             <span class="inline-flex items-center rounded-full bg-teal-400/20 text-teal-100 border border-teal-300/30 px-3 py-1 text-xs font-semibold">
-              Sekolah Rangkaian Musleh
+              Sekolah Rangkaian IKRAM Musleh
             </span>
             <span class="inline-flex items-center rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/30 px-3 py-1 text-xs font-semibold">
-              Ditubuhkan {INSTITUTION.foundedYear}
+              {INSTITUTION.foundedDisplay}
+            </span>
+            <span class="inline-flex items-center rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 px-3 py-1 text-xs font-semibold">
+              Tanah Kekal 3.818 Ekar (Freehold)
             </span>
           </div>
           <h1 class="font-display font-extrabold text-3xl sm:text-5xl tracking-tight leading-tight">
             Profil Sekolah &amp; Projek Pembinaan Kompleks Baharu SRAI Kulim
           </h1>
           <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
-            Rujukan rasmi lengkap untuk para pewakaf, penyumbang korporat dan masyarakat bagi menyemak latar belakang institusi, status pembinaan semasa, ketelusan saluran dana, dan pasukan pengurusan projek.
+            Rujukan rasmi lengkap untuk para pewakaf, penyumbang korporat dan masyarakat bagi menyemak latar belakang institusi, bukti pemilikan tanah kekal ({LAND_FACTS.titleNo} / {LAND_FACTS.lotNo}), spesifikasi fasa pembangunan, ketelusan saluran dana, serta barisan perunding profesional berdaftar.
           </p>
           <div class="pt-2 flex flex-wrap gap-3">
             <a
@@ -70,12 +84,12 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
       <div class="bg-white rounded-2xl border border-slate-200 shadow-lg p-5 sm:p-6">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
           <div class="md:col-span-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-[#0d9488]">Kemajuan Dana Semasa</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-[#0d9488]">Kemajuan Dana Fasa 1 Semasa</p>
             <p id="progress-amount" class="font-display font-extrabold text-3xl text-[#17205e] tabular-nums mt-1">
               {formatRm(collectedRm)}
             </p>
             <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-              daripada sasaran <strong id="target-amount">{formatRmCompact(targetRm)}</strong> • Kemaskini: <span id="last-updated-label">{DEFAULT_CAMPAIGN_CONFIG.last_updated_label}</span>
+              daripada sasaran Fasa 1 <strong id="target-amount">{formatRmCompact(targetRm)}</strong> • Kemaskini: <span id="last-updated-label">{DEFAULT_CAMPAIGN_CONFIG.last_updated_label}</span>
             </p>
           </div>
           <div class="md:col-span-7 space-y-3">
@@ -97,7 +111,7 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
               </div>
               <div class="rounded-xl bg-slate-50 p-2.5">
                 <p id="physical-pct" class="font-display font-bold text-base text-[#0d9488] tabular-nums">{DEFAULT_CAMPAIGN_CONFIG.physical_progress_pct}%</p>
-                <p class="text-[11px] text-slate-500">Binaan Fizikal</p>
+                <p class="text-[11px] text-slate-500">Binaan Fizikal Fasa 1</p>
               </div>
             </div>
           </div>
@@ -105,26 +119,39 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
       </div>
     </section>
 
-    <!-- School Journey & Recognition -->
+    <!-- School Journey, Vision/Mission & Official Channels -->
     <section class="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <div class="lg:col-span-7 space-y-5">
-        <span class="inline-block text-xs font-bold uppercase tracking-wider text-[#0d9488]">Sejarah &amp; Pencapaian</span>
+        <span class="inline-block text-xs font-bold uppercase tracking-wider text-[#0d9488]">Sejarah, Visi &amp; Pencapaian</span>
         <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-[#17205e]">
-          Daripada 6 Lot Kedai Sewa Kepada Kompleks Pendidikan Tetap
+          Daripada 6 Lot Kedai Sewa Kepada Kompleks Pendidikan Tetap 720 Murid
         </h2>
         <div class="space-y-4 text-sm sm:text-base text-slate-700 leading-relaxed">
           <p>
-            <strong>{INSTITUTION.schoolFullName}</strong> mula beroperasi pada tahun <strong>2016</strong> dengan menyewa 6 buah lot kedai di Pusat Perniagaan Putra, Kelang Lama, Kulim sebagai inisiatif masyarakat untuk menyediakan pendidikan rendah Islam bersepadu yang berkualiti tinggi di daerah Kulim.
+            <strong>{INSTITUTION.schoolFullName}</strong> ditubuhkan pada Disember 2015 dan mula beroperasi pada <strong>Januari 2016</strong> (dengan kohort sulung 58–62 murid Tahun 1). Kini, sekolah menyewa <strong>{CAPACITY_FACTS.currentShopLots} buah lot kedai 2 tingkat</strong> di {INSTITUTION.address} bagi menempatkan {CAPACITY_FACTS.currentStudentsLabel} ({CAPACITY_FACTS.currentClasses} kelas, Tahun 1–6) bersama {CAPACITY_FACTS.currentTeachers} orang guru.
           </p>
           <p>
-            Sekolah ini bernaung di bawah <strong>Rangkaian Sekolah Musleh</strong> dan berdaftar secara sah dengan <strong>Jabatan Hal Ehwal Agama Islam Negeri Kedah (JHEAIK)</strong> dengan nombor pendaftaran <strong>{INSTITUTION.jheaikReg}</strong> di bawah Seksyen 13 Enakmen Pengawalan Sekolah-Sekolah Agama Islam 1988.
+            Sekolah ini bernaung di bawah <strong>Rangkaian Sekolah IKRAM Musleh</strong> (menggabungkan kurikulum akademik KSSR dengan Pendidikan Islam Diniyah, Jawi, Bahasa Arab dan Hafazan Al-Quran) serta berdaftar secara sah dengan <strong>Jabatan Hal Ehwal Agama Islam Negeri Kedah (JHEAIK / JAIK)</strong> melalui kelulusan rasmi bertarikh <strong>{INSTITUTION.jheaikApprovalDate}</strong> dengan nombor pendaftaran <strong>{INSTITUTION.jheaikReg}</strong> di bawah Seksyen 13 Enakmen Pengawalan Sekolah-Sekolah Agama Islam 1988.
           </p>
           <p>
-            Walaupun ruang pembelajaran di premis kedai semakin sempit akibat pertambahan pendaftaran murid setiap tahun, SRAI Kulim terus mencatatkan pencapaian cemerlang dalam peperiksaan <strong>UPKK, SPI dan SPPIM</strong> serta diiktiraf antara sekolah rangkaian Musleh terbaik di Kedah.
+            Walaupun ruang pembelajaran di premis kedai sewa semakin padat, SRAI Kulim mencatat rekod cemerlang termasuk <strong>98% lulus dalam peperiksaan sulung Ujian Penilaian Sekolah Rendah Islam (UPSRI 2020)</strong> selain pencapaian membanggakan dalam <strong>UPKK dan SPPIM</strong>.
           </p>
-          <p>
-            Kompleks bangunan baharu 4 tingkat ini dibina bagi memastikan generasi pewaris mendapat bilik darjah yang selesa, dewan, ruang solat, makmal dan persekitaran selamat untuk tempoh puluhan tahun akan datang.
-          </p>
+        </div>
+
+        <!-- Official Vision & Mission Card -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          <div class="rounded-2xl border border-teal-200 bg-teal-50/50 p-4 space-y-1.5">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#0d9488]">Visi Rasmi SRAI Kulim</p>
+            <p class="font-display font-bold text-sm sm:text-base text-[#17205e] leading-snug">
+              “{INSTITUTION.vision}”
+            </p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-1.5 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#1e2a78]">Misi Rasmi SRAI Kulim</p>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              {INSTITUTION.mission}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -167,7 +194,7 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
           <div class="rounded-xl bg-teal-50 border border-teal-200 p-3.5 space-y-2">
             <p class="text-xs font-bold text-teal-900 uppercase">3. Bayaran Zakat (Rebat LHDN 100%)</p>
             <p class="text-xs text-teal-900/90 leading-relaxed">
-              SRAI Kulim ialah Wakil Amil Rasmi LZNK (<strong>Kod Ejen: {INSTITUTION.zakatAgentCode}</strong>). Untuk resit rasmi LHDN, tunaikan zakat melalui portal rasmi kami:
+              SRAI Kulim ialah Wakil Amil Rasmi LZNK sejak 2017 (<strong>Kod Ejen: {INSTITUTION.zakatAgentCode}</strong>). Untuk resit rasmi LHDN, tunaikan zakat melalui portal rasmi kami:
             </p>
             <a
               href={INSTITUTION.muzakkiUrl}
@@ -182,14 +209,250 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
       </div>
     </section>
 
-    <!-- Construction Timeline & Full Photo Gallery -->
+    <!-- Verified Land Ownership, Capacity Leap, Masterplan Phases & 4-Floor Breakdown -->
+    <section class="bg-white border-y border-slate-200/80 py-12">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+        <div class="max-w-3xl space-y-2">
+          <span class="inline-block text-xs font-bold uppercase tracking-wider text-[#0d9488]">
+            Fakta Rasmi Geran, Keluasan &amp; Kapasiti
+          </span>
+          <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-[#17205e]">
+            Spesifikasi Tapak Tanah Kekal &amp; Pelan Induk Pembangunan
+          </h2>
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+            Tapak tanah kekal projek ini telah selesai dibeli sepenuhnya bebas hutang pada Mac 2021. Keseluruhan dana sasaran <strong>RM7.25 juta</strong> kini ditumpukan khusus bagi menyiapkan pembinaan fizikal <strong>Fasa 1</strong>.
+          </p>
+        </div>
+
+        <!-- 4 Key Verified Metric Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 space-y-1">
+            <p class="text-xs font-bold uppercase tracking-wider text-emerald-800">Status Tanah Kekal</p>
+            <p class="font-display font-extrabold text-2xl text-[#17205e] tabular-nums">{LAND_FACTS.areaAcres}</p>
+            <p class="text-xs text-slate-700 font-medium">{LAND_FACTS.areaHectares} • {LAND_FACTS.areaSqm}</p>
+            <p class="text-xs text-emerald-800 font-semibold pt-1">Selesai Dibeli 100% ({LAND_FACTS.settledDateLabel})</p>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-[#fbfbf9] p-5 space-y-1">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#0d9488]">Lonjakan Kapasiti Murid</p>
+            <p class="font-display font-extrabold text-2xl text-[#17205e] tabular-nums">720 murid</p>
+            <p class="text-xs text-slate-700 font-medium">18 bilik darjah × {CAPACITY_FACTS.studentsPerClass} murid</p>
+            <p class="text-xs text-slate-500 pt-1">Lebih 2× ganda kapasiti kedai sewa (~350 murid)</p>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-[#fbfbf9] p-5 space-y-1">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#0d9488]">Luas Lantai Fasa 1</p>
+            <p class="font-display font-extrabold text-2xl text-[#17205e] tabular-nums">{CAPACITY_FACTS.phase1FloorAreaSqm}</p>
+            <p class="text-xs text-slate-700 font-medium">Blok Utama 4 Tingkat (~56,118 kps)</p>
+            <p class="text-xs text-slate-500 pt-1">3 Makmal Khas + Perpustakaan + Kantin</p>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-[#fbfbf9] p-5 space-y-1">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#0d9488]">Tenaga Pengajar &amp; Staf</p>
+            <p class="font-display font-extrabold text-2xl text-[#17205e] tabular-nums">45 guru</p>
+            <p class="text-xs text-slate-700 font-medium">30 kubikal guru P &amp; 15 kubikal guru L</p>
+            <p class="text-xs text-slate-500 pt-1">Lengkap Pejabat Sekolah, LPS &amp; Tandas OKU</p>
+          </div>
+        </div>
+
+        <!-- Verified Land Title Particulars Card -->
+        <div class="rounded-2xl border border-slate-200 bg-[#fbfbf9] p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
+            <div>
+              <h3 class="font-display font-bold text-lg text-[#17205e]">
+                Butiran Hakmilik Tanah Tapak Kompleks ({LAND_FACTS.titleNo} / {LAND_FACTS.lotNo})
+              </h3>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Lokasi tapak: <strong>{INSTITUTION.siteAddress}</strong>
+              </p>
+            </div>
+            <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1 text-xs font-bold">
+              ✓ Bebas Hutang &amp; Cagaran
+            </span>
+          </div>
+
+          <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 text-xs sm:text-sm">
+            <div>
+              <dt class="text-slate-500 font-medium">No. Hakmilik &amp; Lot</dt>
+              <dd class="font-semibold text-slate-900 mt-0.5">{LAND_FACTS.titleNo} • {LAND_FACTS.lotNo}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500 font-medium">Bandar / Seksyen / Daerah</dt>
+              <dd class="font-semibold text-slate-900 mt-0.5">{LAND_FACTS.mukimBandar}, Daerah Kulim, Kedah</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500 font-medium">Taraf Pegangan</dt>
+              <dd class="font-semibold text-slate-900 mt-0.5">{LAND_FACTS.tenure} • {LAND_FACTS.restriction}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500 font-medium">Keluasan Rasmi Geran &amp; Pelan</dt>
+              <dd class="font-semibold text-slate-900 mt-0.5 tabular-nums">{LAND_FACTS.areaAcres} ({LAND_FACTS.areaHectares} / {LAND_FACTS.areaSqm})</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500 font-medium">Kos Perolehan Tanah (Selesai)</dt>
+              <dd class="font-semibold text-slate-900 mt-0.5 tabular-nums">
+                {formatRm(LAND_FACTS.purchasePriceRm)} + Guaman/Setem {formatRm(LAND_FACTS.legalAndStampRm)} ({LAND_FACTS.settledDateLabel})
+              </dd>
+            </div>
+            <div>
+              <dt class="text-slate-500 font-medium">Pemilik / Pelanggan Projek Berdaftar</dt>
+              <dd class="font-semibold text-slate-900 mt-0.5">{INSTITUTION.projectClientName}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Phase 1 vs Phase 2 Scope Clarity -->
+        <div class="space-y-4">
+          <h3 class="font-display font-bold text-xl text-[#17205e]">
+            Pemisahan Skop Fasa 1 (Sasaran Semasa RM7.25 Juta) &amp; Fasa 2 Pelan Induk
+          </h3>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {DEVELOPMENT_PHASES.map((phase, idx) => (
+              <div
+                class={`rounded-2xl border p-5 sm:p-6 space-y-4 ${
+                  idx === 0
+                    ? 'border-[#0d9488] bg-teal-50/35 shadow-sm'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-[#0d9488]">
+                    {phase.phaseLabel}
+                  </span>
+                  <span
+                    class={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      idx === 0
+                        ? 'bg-teal-100 text-teal-900 border border-teal-300'
+                        : 'bg-slate-100 text-slate-700 border border-slate-200'
+                    }`}
+                  >
+                    {phase.statusBadge}
+                  </span>
+                </div>
+                <div>
+                  <h4 class="font-display font-bold text-lg text-[#17205e]">{phase.title}</h4>
+                  <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    Keluasan Lantai: <strong class="text-slate-900">{phase.areaSqm}</strong> • Skop Kos: <strong class="text-[#17205e]">{phase.costLabel}</strong>
+                  </p>
+                </div>
+                <ul class="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  {phase.highlights.map((h) => (
+                    <li class="flex items-start gap-2">
+                      <span class="text-[#0d9488] font-bold shrink-0">✓</span>
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <!-- 4-Floor Spatial Breakdown of Main Academic Block -->
+        <div class="space-y-4">
+          <div>
+            <h3 class="font-display font-bold text-xl text-[#17205e]">
+              Susun Atur Ruang Blok Pentadbiran, Akademik &amp; Kantin (4 Tingkat — 18 Bilik Darjah)
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Berdasarkan pelan seni bina rasmi Azimin Architect dan penyata keperluan ruang SRAI Kulim.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {FLOOR_BREAKDOWN.map((floor) => (
+              <div class="rounded-2xl border border-slate-200 bg-[#fbfbf9] p-5 flex flex-col justify-between gap-3">
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+                    <h4 class="font-display font-bold text-base text-[#17205e]">{floor.levelLabel}</h4>
+                    <span class="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-[#0d9488] tabular-nums">
+                      {floor.classCount > 0 ? `${floor.classCount} Kelas` : 'Pentadbiran & Makmal'}
+                    </span>
+                  </div>
+                  <ul class="space-y-2 text-xs text-slate-700 leading-relaxed">
+                    {floor.facilities.map((item) => (
+                      <li class="flex items-start gap-1.5">
+                        <span class="text-[#0d9488] font-bold shrink-0">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Project Governance & Registered Consultants -->
+    <section class="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+      <div class="max-w-3xl space-y-2">
+        <span class="inline-block text-xs font-bold uppercase tracking-wider text-[#0d9488]">
+          Tadbir Urus Teknikal Profesional
+        </span>
+        <h2 id="consultants-table-heading" class="font-display font-extrabold text-2xl sm:text-3xl text-[#17205e]">
+          Jawatankuasa Pembangunan &amp; Barisan Perunding Berdaftar
+        </h2>
+        <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+          Projek ini diselia oleh barisan jurutera, arkitek, perancang bandar, juruukur bahan dan juruukur tanah bertauliah yang dilantik secara rasmi oleh <strong>{INSTITUTION.projectClientName}</strong>. Dua firma perunding menyumbangkan khidmat secara <strong>Wakaf Kepakaran (Pro-Bono / RM0)</strong> manakala firma lain memberikan diskaun kebajikan yang besar demi menjimatkan dana ummah.
+        </p>
+      </div>
+
+      <div
+        tabindex="0"
+        role="region"
+        aria-labelledby="consultants-table-heading"
+        class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-700">
+            <tr>
+              <th scope="col" class="py-3.5 px-4 font-display font-bold">Skop / Peranan</th>
+              <th scope="col" class="py-3.5 px-4 font-display font-bold">Firma / Jawatankuasa</th>
+              <th scope="col" class="py-3.5 px-4 font-display font-bold">Prinsipal / Teraju</th>
+              <th scope="col" class="py-3.5 px-4 font-display font-bold">Lokasi &amp; Tarikh Lantikan</th>
+              <th scope="col" class="py-3.5 px-4 font-display font-bold">Catatan Khidmat</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {PROJECT_CONSULTANTS.map((c) => (
+              <tr class="hover:bg-slate-50/70">
+                <th scope="row" class="py-3.5 px-4 font-semibold text-[#17205e] align-top">
+                  {c.role}
+                </th>
+                <td class="py-3.5 px-4 font-bold text-slate-900 align-top">
+                  {c.firmName}
+                </td>
+                <td class="py-3.5 px-4 text-slate-700 align-top">
+                  {c.principalName}
+                </td>
+                <td class="py-3.5 px-4 text-slate-600 align-top whitespace-nowrap">
+                  {c.location} • <span class="tabular-nums">{c.appointedDate}</span>
+                </td>
+                <td class="py-3.5 px-4 align-top">
+                  {c.proBono ? (
+                    <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap">
+                      ★ {c.feeNote}
+                    </span>
+                  ) : (
+                    <span class="text-xs text-slate-600 font-medium">{c.feeNote}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Construction Timeline (2025-2026), Foundation Milestones (2017-2021) & Full Photo Gallery -->
     <section class="bg-white border-y border-slate-200/80 py-12">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div>
             <span class="inline-block text-xs font-bold uppercase tracking-wider text-[#0d9488]">Bukti Kemajuan Tapak</span>
             <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-[#17205e] mt-1">
-              Garis Masa &amp; Galeri Pembinaan (2025 – 2026)
+              Garis Masa Pembinaan Semasa (2025 – 2026)
             </h2>
           </div>
           <a
@@ -219,6 +482,24 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
           ))}
         </ol>
 
+        <!-- Historical Land & Planning Milestones (2017 - 2021) -->
+        <div class="space-y-4 pt-2">
+          <h3 class="font-display font-bold text-xl text-[#17205e]">
+            Batu Tanda Perolehan Tanah &amp; Perancangan Awal (2017 – 2021)
+          </h3>
+          <ol class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            {FOUNDATION_MILESTONES.map((m) => (
+              <li class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-1.5">
+                <span class="inline-block text-[11px] font-bold text-[#1e2a78] bg-white border border-slate-200 rounded-full px-2.5 py-0.5 tabular-nums">
+                  {m.date}
+                </span>
+                <h4 class="font-display font-bold text-sm text-[#17205e] leading-snug">{m.title}</h4>
+                <p class="text-xs text-slate-600 leading-relaxed">{m.description}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+
         <div>
           <h3 class="font-display font-bold text-xl text-[#17205e] mb-4">Galeri Foto Tapak Penuh</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -236,7 +517,7 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
       </div>
     </section>
 
-    <!-- 4 Official PICs & Location -->
+    <!-- 4 Official PICs & Dual Google Maps Locations -->
     <section class="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-8">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -245,14 +526,24 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
             4 Person in Charge (PIC) Rasmi Dana SRAI Kulim
           </h2>
         </div>
-        <a
-          href={INSTITUTION.mapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs sm:text-sm font-semibold text-[#17205e]"
-        >
-          <span>Lokasi Google Maps Sekolah ↗</span>
-        </a>
+        <div class="flex flex-wrap gap-2.5">
+          <a
+            href={INSTITUTION.siteMapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 px-4 py-2 text-xs sm:text-sm font-semibold text-teal-900 transition-colors"
+          >
+            <span>Peta Tapak Kompleks Baharu (PT 5370, Sungai Ular) ↗</span>
+          </a>
+          <a
+            href={INSTITUTION.mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs sm:text-sm font-semibold text-[#17205e] transition-colors"
+          >
+            <span>Peta Premis Operasi Semasa (Jalan Putra 8) ↗</span>
+          </a>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -298,7 +589,7 @@ const formatRmCompact = (n: number) => `RM${(n / 1_000_000).toFixed(2)} juta`;
             Jadikan Setiap Batu Bata Saham Pahala Mengalir Selamanya
           </h2>
           <p class="text-sm text-slate-200">
-            Mulakan dengan 1 Lot Wakaf (RM200) atau sebarang amaun mampu milik bermula RM10 secara pantas melalui Billplz FPX.
+            Mulakan dengan 1 Lot Wakaf (RM200) atau sebarang amaun mampu milik bermula RM10 secara pantas melalui Billplz FPX bagi menyiapkan kompleks 720 murid ini.
           </p>
         </div>
         <a

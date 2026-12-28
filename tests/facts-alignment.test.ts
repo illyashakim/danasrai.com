@@ -67,3 +67,55 @@ describe('built HTML fact alignment on /', () => {
   });
 });
 
+describe('built HTML fact alignment on /projek', () => {
+  it('renders Vision/Mission, HSM 16643 / PT 5370 land ownership, Phase 1 vs Phase 2 specs, 4-floor breakdown, 7 consultants, and dual maps without PII leakage', () => {
+    const projek = fs.readFileSync(path.join(distDir, 'projek', 'index.html'), 'utf8');
+
+    // Vision, registration date & academic achievement
+    assert.equal(projek.includes('Pendidikan Holistik, Insan Rabbani, Negara Rahmah'), true);
+    assert.equal(projek.includes('15 Februari 2017'), true);
+    assert.equal(projek.includes('98% lulus'), true);
+    assert.equal(projek.includes('UPSRI'), true);
+
+    // Verified freehold land ownership (settled March 2021)
+    assert.equal(projek.includes('H.S.(M) 16643'), true);
+    assert.equal(projek.includes('PT 5370'), true);
+    assert.equal(projek.includes('3.818 ekar'), true);
+    assert.equal(projek.includes('1.545 hektar'), true);
+    assert.equal(projek.includes('Pegangan Bebas'), true);
+    assert.equal(projek.includes('18 Mac 2021'), true);
+
+    // Phase 1 vs Phase 2 areas & capacity
+    assert.equal(projek.includes('5,213.50 m²'), true);
+    assert.equal(projek.includes('18 bilik darjah'), true);
+    assert.equal(projek.includes('720 murid'), true);
+    assert.equal(projek.includes('45 guru'), true);
+    assert.equal(projek.includes('614.50 m²'), true);
+    assert.equal(projek.includes('479.50 m²'), true);
+    assert.equal(projek.includes('657.20 m²'), true);
+
+    // All 7 appointed project leadership & consultant roles + Pro-Bono badges
+    for (const name of [
+      'Ir. Jamaludin bin Abdullah',
+      'Azimin Architect',
+      'Perunding HB',
+      'RHA Consulting Engineers Sdn. Bhd.',
+      'JAA Planning Consult',
+      'NSA Cost Sdn. Bhd.',
+      'Jurukur Hikmah',
+      'Pro-Bono',
+    ]) {
+      assert.equal(projek.includes(name), true, `Expected /projek to include ${name}`);
+    }
+
+    // Dual Google Maps links (permanent site + current rented premises)
+    assert.equal(projek.includes(INSTITUTION.siteMapsUrl), true, 'Expected permanent site Google Maps link');
+    assert.equal(projek.includes(INSTITUTION.mapsUrl), true, 'Expected current premises Google Maps link');
+
+    // Privacy check: no consultant personal email domains leaked
+    assert.equal(projek.includes('@yahoo.com'), false);
+    assert.equal(projek.includes('@hotmail.com'), false);
+  });
+});
+
+
