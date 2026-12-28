@@ -31,10 +31,15 @@ const { showStickyMobileBar = true } = Astro.props;
       </div>
 
       <div class="md:col-span-4 space-y-2 text-xs sm:text-sm">
-        <p class="font-display font-bold text-white uppercase tracking-wider text-xs">Hubungi Kami</p>
-        <p class="text-slate-300">{INSTITUTION.address}</p>
+        <p class="font-display font-bold text-white uppercase tracking-wider text-xs">Hubungi &amp; Lokasi</p>
+        <p class="text-slate-300">
+          <strong class="text-white">Premis Semasa:</strong> {INSTITUTION.address}
+        </p>
+        <p class="text-slate-300">
+          <strong class="text-white">Tapak Kompleks Baharu:</strong> {INSTITUTION.siteAddress}
+        </p>
         <p>
-          Telefon / WhatsApp:
+          Pejabat: <span class="text-slate-200 font-medium">{INSTITUTION.officePhoneDisplay}</span> • WhatsApp:
           <a href={INSTITUTION.whatsappMainUrl} target="_blank" rel="noopener noreferrer" class="text-teal-200 hover:underline font-semibold">
             {INSTITUTION.phoneDisplay}
           </a>

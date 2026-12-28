@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CAPACITY_FACTS,
   DEVELOPMENT_PHASES,
@@ -9,6 +12,8 @@ import {
   LAND_FACTS,
   PROJECT_CONSULTANTS,
 } from '../src/data/campaign.ts';
+
+const distDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 describe('verified SRAI facts data model', () => {
   it('exposes verified institutional registration, vision, mission, and dual addresses', () => {
@@ -48,3 +53,17 @@ describe('verified SRAI facts data model', () => {
     assert.equal(FOUNDATION_MILESTONES.length, 5);
   });
 });
+
+describe('built HTML fact alignment on /', () => {
+  it('renders verified dual addresses, JSON-LD streetAddress, capacity (720 murid / 18 bilik darjah), and UPSRI on homepage', () => {
+    const home = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    assert.equal(home.includes('No. 131-132, Jalan Putra 8'), true, 'Expected No. 131-132 address on /');
+    assert.equal(home.includes('No. 132, Jalan Putra 8'), false, 'Legacy No. 132 address must not remain in JSON-LD or HTML');
+    assert.equal(home.includes('PT 5370'), true, 'Expected permanent site lot PT 5370 on /');
+    assert.equal(home.includes('3.818 ekar'), true, 'Expected 3.818 ekar land area on /');
+    assert.equal(home.includes('720 murid'), true, 'Expected 720 murid target capacity on /');
+    assert.equal(home.includes('18 bilik darjah'), true, 'Expected 18 bilik darjah on /');
+    assert.equal(home.includes('UPSRI'), true, 'Expected UPSRI exam achievement on /');
+  });
+});
+
