@@ -1,0 +1,50 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CAPACITY_FACTS,
+  DEVELOPMENT_PHASES,
+  FLOOR_BREAKDOWN,
+  FOUNDATION_MILESTONES,
+  INSTITUTION,
+  LAND_FACTS,
+  PROJECT_CONSULTANTS,
+} from '../src/data/campaign.ts';
+
+describe('verified SRAI facts data model', () => {
+  it('exposes verified institutional registration, vision, mission, and dual addresses', () => {
+    assert.equal(INSTITUTION.jheaikReg, '04/2017');
+    assert.equal(INSTITUTION.jheaikApprovalDate, '15 Februari 2017');
+    assert.match(INSTITUTION.address, /No\. 131-132, Jalan Putra 8/);
+    assert.match(INSTITUTION.siteAddress, /PT 5370/);
+    assert.equal(INSTITUTION.vision, 'Pendidikan Holistik, Insan Rabbani, Negara Rahmah');
+    assert.ok(INSTITUTION.mission.includes('generasi bertaqwa'));
+  });
+
+  it('matches official land title HSM 16643 / PT 5370 and SPA figures', () => {
+    assert.equal(LAND_FACTS.titleNo, 'H.S.(M) 16643');
+    assert.equal(LAND_FACTS.areaAcres, '3.818 ekar');
+    assert.equal(LAND_FACTS.purchasePriceRm, 1662845.59);
+    assert.equal(LAND_FACTS.totalAcquisitionRm, 1828154.52);
+    assert.equal(LAND_FACTS.settledDateLabel, '18 Mac 2021');
+  });
+
+  it('defines 18 classrooms (0 + 2 + 8 + 8) for 720 students across 4 floors in Phase 1', () => {
+    assert.equal(CAPACITY_FACTS.targetStudents, 720);
+    assert.equal(CAPACITY_FACTS.targetClasses, 18);
+    assert.equal(CAPACITY_FACTS.targetTeachers, 45);
+    assert.equal(FLOOR_BREAKDOWN.length, 4);
+    const totalClasses = FLOOR_BREAKDOWN.reduce((sum, f) => sum + f.classCount, 0);
+    assert.equal(totalClasses, 18);
+    assert.equal(DEVELOPMENT_PHASES.length, 2);
+  });
+
+  it('lists all 7 appointed project leadership & consultant roles without exposing personal emails or mobile numbers', () => {
+    assert.equal(PROJECT_CONSULTANTS.length, 7);
+    const proBonoFirms = PROJECT_CONSULTANTS.filter((c) => c.proBono).map((c) => c.firmName);
+    assert.deepEqual(proBonoFirms, ['Perunding HB', 'Jurukur Hikmah']);
+    const serialized = JSON.stringify(PROJECT_CONSULTANTS);
+    assert.equal(/@/.test(serialized), false, 'Must not expose consultant personal emails');
+    assert.equal(/01\d[- ]?\d{7,8}/.test(serialized), false, 'Must not expose consultant personal mobile numbers');
+    assert.equal(FOUNDATION_MILESTONES.length, 5);
+  });
+});
