@@ -1,3 +1,11 @@
+import type { TrackingPublicConfig } from '../lib/marketing.ts';
+import {
+  appendNeutralFormRef,
+  getActiveAttribution,
+  initTrackingFromApi,
+  trackSraiEvent,
+} from './srai-tracker.ts';
+
 interface PublicSupporter {
   display_name: string;
   donation_sen: number;
@@ -18,6 +26,7 @@ interface StatsResponse {
   banner_text: string;
   last_updated_label: string;
   supporters: PublicSupporter[];
+  tracking?: TrackingPublicConfig;
 }
 
 const BANK_ACCOUNT = '02057010044120';
@@ -177,6 +186,8 @@ async function hydrateStats(): Promise<void> {
 
     renderSupporters(data.supporters ?? [], data.lot_price_rm || 200);
     updateCheckoutSummary();
+    initTrackingFromApi(data.tracking);
+    trackSraiEvent('page_view', 'home');
   } catch {
     // Keep server-rendered fallback values silently on network hiccup
   }
@@ -306,13 +317,20 @@ function initDonationForm(): void {
       if (amountInput) amountInput.value = String(val);
       setActiveLevelCard(val);
       updateCheckoutSummary();
+      trackSraiEvent('select_amount', val === 200 ? 'lot_200' : 'preset');
     });
   }
 
   amountInput?.addEventListener('input', () => {
     setActiveLevelCard(Number(amountInput.value));
     updateCheckoutSummary();
+    trackSraiEvent('select_amount', 'custom');
   });
+
+  const markCheckoutBegun = () => trackSraiEvent('begin_checkout', '_all');
+  form?.querySelector<HTMLInputElement>('input[name="donor_name"]')?.addEventListener('focus', markCheckoutBegun, { once: true });
+  form?.querySelector<HTMLInputElement>('input[name="donor_phone"]')?.addEventListener('focus', markCheckoutBegun, { once: true });
+  form?.querySelector<HTMLInputElement>('input[name="donor_email"]')?.addEventListener('focus', markCheckoutBegun, { once: true });
 
   tipCheckbox?.addEventListener('change', updateCheckoutSummary);
 
@@ -383,6 +401,7 @@ function initDonationForm(): void {
           niat_type: niatType,
           niat_name: niatName,
           website,
+          attribution: getActiveAttribution(),
         }),
       });
 
@@ -413,6 +432,7 @@ function initCopyAndShare(): void {
   const copyBankBtn = document.getElementById('copy-bank-btn');
   const copyBankLabel = document.getElementById('copy-bank-label');
   copyBankBtn?.addEventListener('click', async () => {
+    trackSraiEvent('manual_intent', 'bank_copy');
     try {
       await navigator.clipboard.writeText(BANK_ACCOUNT);
       if (copyBankLabel) {
@@ -440,6 +460,23 @@ function initCopyAndShare(): void {
     } catch {
       // ignore
     }
+  });
+
+  for (const waAnchor of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="wa.me/"]'))) {
+    waAnchor.addEventListener('click', () => {
+      try {
+        const parsed = new URL(waAnchor.href);
+        const currentText = parsed.searchParams.get('text') ?? 'Assalamualaikum PIC SRAI Kulim, saya ingin bertanya mengenai Dana Pembinaan SRAI.';
+        parsed.searchParams.set('text', appendNeutralFormRef(currentText));
+        waAnchor.href = parsed.toString();
+      } catch {
+        // ignore invalid href
+      }
+    });
+  }
+
+  document.getElementById('qr-modal-open-btn')?.addEventListener('click', () => {
+    trackSraiEvent('manual_intent', 'qr_open');
   });
 
   const openWaShare = () => {

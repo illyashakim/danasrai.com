@@ -29,6 +29,8 @@ export interface PublicSupporter {
 
 export interface LiveD1Stats {
   delta_sen: number;
+  billplz_delta_sen: number;
+  manual_delta_sen: number;
   donor_count: number;
   supporters: PublicSupporter[];
 }
@@ -42,13 +44,15 @@ export async function createPendingDonation(
   input: ValidatedDonationInput,
   createdAtUtc: string,
 ): Promise<void> {
+  const attr = input.attribution;
   await db
     .prepare(
       `INSERT INTO donations (
         billplz_bill_id, status, donation_sen, fee_tip_sen, total_sen,
         donor_name, display_name, is_anonymous, donor_email, donor_phone,
-        niat_type, niat_name, billplz_url, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        niat_type, niat_name, billplz_url, created_at,
+        campaign_code, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, referrer_host
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       billId,
@@ -65,6 +69,14 @@ export async function createPendingDonation(
       input.niat_name,
       billUrl,
       createdAtUtc,
+      attr?.campaign_code ?? null,
+      attr?.utm_source ?? null,
+      attr?.utm_medium ?? null,
+      attr?.utm_campaign ?? null,
+      attr?.utm_content ?? null,
+      attr?.utm_term ?? null,
+      attr?.gclid ?? null,
+      attr?.referrer_host ?? null,
     )
     .run();
 }
@@ -128,25 +140,67 @@ export async function getLiveDonationStats(
     .bind(baseCutoffUtc)
     .first<{ delta_sen: number | null; donor_count: number | null }>();
 
-  const recent = await db
-    .prepare(
-      `SELECT display_name, donation_sen, paid_at
-       FROM donations
-       WHERE status = 'paid' AND paid_at IS NOT NULL
-       ORDER BY paid_at DESC
-       LIMIT 20`,
-    )
-    .all<PublicSupporter>();
+  let manualSen = 0;
+  let manualCount = 0;
+  try {
+    const manualAgg = await db
+      .prepare(
+        `SELECT COALESCE(SUM(amount_sen), 0) AS manual_sen,
+                COUNT(*) AS manual_count
+         FROM manual_collections
+         WHERE site_key = 'danasrai' AND received_at >= ?`,
+      )
+      .bind(baseCutoffUtc)
+      .first<{ manual_sen: number | null; manual_count: number | null }>();
+    manualSen = Number(manualAgg?.manual_sen ?? 0);
+    manualCount = Number(manualAgg?.manual_count ?? 0);
+  } catch {
+    // Fallback cleanly if manual_collections table is absent in isolated unit mocks
+  }
 
-  const supporters: PublicSupporter[] = (recent?.results ?? []).map((row) => ({
+  let recentRows: PublicSupporter[] = [];
+  try {
+    const unionRes = await db
+      .prepare(
+        `SELECT display_name, donation_sen, paid_at FROM (
+           SELECT display_name, donation_sen, paid_at
+           FROM donations
+           WHERE status = 'paid' AND paid_at IS NOT NULL
+           UNION ALL
+           SELECT display_name, amount_sen AS donation_sen, received_at AS paid_at
+           FROM manual_collections
+           WHERE site_key = 'danasrai' AND show_in_feed = 1
+         )
+         ORDER BY paid_at DESC
+         LIMIT 20`,
+      )
+      .all<PublicSupporter>();
+    recentRows = unionRes?.results ?? [];
+  } catch {
+    const recent = await db
+      .prepare(
+        `SELECT display_name, donation_sen, paid_at
+         FROM donations
+         WHERE status = 'paid' AND paid_at IS NOT NULL
+         ORDER BY paid_at DESC
+         LIMIT 20`,
+      )
+      .all<PublicSupporter>();
+    recentRows = recent?.results ?? [];
+  }
+
+  const supporters: PublicSupporter[] = recentRows.map((row) => ({
     display_name: row.display_name,
     donation_sen: Number(row.donation_sen),
     paid_at: row.paid_at,
   }));
 
+  const billplzSen = Number(agg?.delta_sen ?? 0);
   return {
-    delta_sen: Number(agg?.delta_sen ?? 0),
-    donor_count: Number(agg?.donor_count ?? 0),
+    delta_sen: billplzSen + manualSen,
+    billplz_delta_sen: billplzSen,
+    manual_delta_sen: manualSen,
+    donor_count: Number(agg?.donor_count ?? 0) + manualCount,
     supporters,
   };
 }

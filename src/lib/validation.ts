@@ -1,4 +1,5 @@
 import { DEFAULT_CAMPAIGN_CONFIG } from './config.ts';
+import { sanitizeAttribution, type AttributionEnvelope } from './marketing.ts';
 
 export type NiatType = 'self' | 'arwah_parent';
 
@@ -13,6 +14,7 @@ export interface ValidatedDonationInput {
   donor_phone: string | null;
   niat_type: NiatType;
   niat_name: string | null;
+  attribution: AttributionEnvelope;
 }
 
 export type ValidationResult =
@@ -123,6 +125,7 @@ export function validateDonationInput(
   const niatType: NiatType = input.niat_type === 'arwah_parent' ? 'arwah_parent' : 'self';
   const rawNiatName = niatType === 'arwah_parent' ? sanitizePlainText(input.niat_name, 120) : '';
   const niatName = rawNiatName.length > 0 ? rawNiatName : null;
+  const attribution = sanitizeAttribution(input.attribution);
 
   return {
     ok: true,
@@ -137,6 +140,7 @@ export function validateDonationInput(
       donor_phone: donorPhone,
       niat_type: niatType,
       niat_name: niatName,
+      attribution,
     },
   };
 }
