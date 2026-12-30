@@ -202,11 +202,11 @@ interface TrackingConfigRow {
   tiktok_enabled: number;
 }
 
-export async function loadD1TrackingConfig(
+export async function loadD1TrackingConfigAuthoritative(
   db: D1Database | undefined,
   siteKey: 'danasrai' | 'muzakki',
-): Promise<TrackingPublicConfig> {
-  if (!db) return { ...EMPTY_TRACKING_CONFIG };
+): Promise<{ hasRow: boolean; config: TrackingPublicConfig }> {
+  if (!db) return { hasRow: false, config: { ...EMPTY_TRACKING_CONFIG } };
   try {
     const row = await db
       .prepare(
@@ -217,7 +217,7 @@ export async function loadD1TrackingConfig(
       )
       .bind(siteKey)
       .first<TrackingConfigRow>();
-    if (!row) return { ...EMPTY_TRACKING_CONFIG };
+    if (!row) return { hasRow: false, config: { ...EMPTY_TRACKING_CONFIG } };
 
     const candidate = {
       google_ads_id: row.google_ads_enabled ? row.google_ads_id : null,
@@ -228,10 +228,21 @@ export async function loadD1TrackingConfig(
       tiktok_pixel_id: row.tiktok_enabled ? row.tiktok_pixel_id : null,
     };
     const validated = validateTrackingPublicConfig(candidate);
-    return validated.ok ? validated.data : { ...EMPTY_TRACKING_CONFIG };
+    return {
+      hasRow: true,
+      config: validated.ok ? validated.data : { ...EMPTY_TRACKING_CONFIG },
+    };
   } catch {
-    return { ...EMPTY_TRACKING_CONFIG };
+    return { hasRow: false, config: { ...EMPTY_TRACKING_CONFIG } };
   }
+}
+
+export async function loadD1TrackingConfig(
+  db: D1Database | undefined,
+  siteKey: 'danasrai' | 'muzakki',
+): Promise<TrackingPublicConfig> {
+  const res = await loadD1TrackingConfigAuthoritative(db, siteKey);
+  return res.config;
 }
 
 export async function resolveCampaignAttribution(

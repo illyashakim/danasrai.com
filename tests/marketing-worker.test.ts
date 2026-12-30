@@ -297,3 +297,74 @@ test('Review Focus #3: buildCleanBrowserUrl strips ?s=/utm_*/gclid while preserv
   );
   assert.equal(appendNeutralFormRefFromCode('Assalamualaikum PIC SRAI', null), 'Assalamualaikum PIC SRAI');
 });
+
+test('Final Review Fix #4, #10 & #13: D1 google_ads_enabled=0 overrides legacy env.GOOGLE_ADS_ID, buildCleanBrowserUrl sets removedAny=false when no marketing params exist, and _headers includes regional GA4 connect-src', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+
+  // #10: removedAny must be false when only billplz[...] params exist so replaceState never touches receipt URLs
+  const receiptOnly = buildCleanBrowserUrl(
+    'https://infaq.danasrai.com/terima-kasih?billplz[id]=abc&billplz[paid]=true&billplz[x_signature]=sig1',
+  ) as { cleanHref: string; removedAny?: boolean };
+  assert.equal(receiptOnly.removedAny, false);
+
+  const withUtm = buildCleanBrowserUrl(
+    'https://infaq.danasrai.com/terima-kasih?billplz[id]=abc&s=k27a',
+  ) as { cleanHref: string; removedAny?: boolean };
+  assert.equal(withUtm.removedAny, true);
+
+  // #4: D1 row with google_ads_enabled = 0 MUST NOT fall back to env.GOOGLE_ADS_ID
+  const dbWithDisabledAds = {
+    prepare(sql: string) {
+      return {
+        bind() {
+          return this;
+        },
+        async all() {
+          if (sql.includes('FROM site_configs')) {
+            return { results: [{ config_key: 'target_rm', config_value: '7250000' }] };
+          }
+          return { results: [] };
+        },
+        async first() {
+          if (sql.includes('FROM tracking_configs')) {
+            return {
+              google_ads_id: 'AW-17929551951',
+              google_ads_conv_primary: 'OldConvLabel',
+              google_ads_conv_secondary: null,
+              ga4_measurement_id: null,
+              meta_pixel_id: null,
+              tiktok_pixel_id: null,
+              google_ads_enabled: 0,
+              ga4_enabled: 0,
+              meta_enabled: 0,
+              tiktok_enabled: 0,
+            };
+          }
+          return { delta_sen: 0, donor_count: 0, manual_sen: 0, manual_count: 0 };
+        },
+      };
+    },
+  } as unknown as D1Database;
+
+  const worker = createWorkerHandler();
+  const res = await worker.fetch!(
+    new Request('https://infaq.danasrai.com/api/stats'),
+    {
+      DB: dbWithDisabledAds,
+      ASSETS: { fetch: async () => new Response('ok') } as unknown as Fetcher,
+      GOOGLE_ADS_ID: 'AW-17929551951',
+      GOOGLE_ADS_CONVERSION_LABEL: 'LegacySecretLabel',
+    },
+    noopCtx,
+  );
+  const body = (await res.json()) as { tracking: { google_ads_id: string | null } };
+  assert.equal(body.tracking.google_ads_id, null);
+
+  // #13: regional GA4 connect-src hosts
+  const headersPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', '_headers');
+  const headersText = fs.readFileSync(headersPath, 'utf8');
+  assert.equal(headersText.includes('https://analytics.google.com'), true);
+  assert.equal(headersText.includes('https://stats.g.doubleclick.net'), true);
+});

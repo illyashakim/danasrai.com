@@ -10,7 +10,7 @@ import {
 import {
   EMPTY_TRACKING_CONFIG,
   loadD1SiteConfigMap,
-  loadD1TrackingConfig,
+  loadD1TrackingConfigAuthoritative,
   recordFunnelEventD1,
   resolveCampaignAttribution,
   sanitizeAttribution,
@@ -241,15 +241,12 @@ async function loadCampaignConfig(
   }
 }
 
-async function resolveEffectiveTracking(env: Env): Promise<TrackingPublicConfig> {
-  const d1Tracking = await loadD1TrackingConfig(env.DB, 'danasrai');
-  if (
-    d1Tracking.google_ads_id ||
-    d1Tracking.ga4_measurement_id ||
-    d1Tracking.meta_pixel_id ||
-    d1Tracking.tiktok_pixel_id
-  ) {
-    return d1Tracking;
+async function resolveEffectiveTracking(
+  env: Env,
+): Promise<{ hasD1Row: boolean; config: TrackingPublicConfig }> {
+  const d1 = await loadD1TrackingConfigAuthoritative(env.DB, 'danasrai');
+  if (d1.hasRow) {
+    return { hasD1Row: true, config: d1.config };
   }
   const envId = (env.GOOGLE_ADS_ID ?? '').trim();
   const envLabel = (env.GOOGLE_ADS_CONVERSION_LABEL ?? '').trim();
@@ -258,14 +255,19 @@ async function resolveEffectiveTracking(env: Env): Promise<TrackingPublicConfig>
       google_ads_id: envId,
       google_ads_conv_primary: envLabel || null,
     });
-    if (validated.ok) return validated.data;
+    if (validated.ok) return { hasD1Row: false, config: validated.data };
   }
-  return { ...EMPTY_TRACKING_CONFIG };
+  return { hasD1Row: false, config: { ...EMPTY_TRACKING_CONFIG } };
 }
 
-function buildAdsConversionSendTo(env: Env, tracking?: TrackingPublicConfig): string | null {
-  if (tracking?.google_ads_id && tracking?.google_ads_conv_primary) {
-    return `${tracking.google_ads_id}/${tracking.google_ads_conv_primary}`;
+function buildAdsConversionSendTo(
+  env: Env,
+  resolved: { hasD1Row: boolean; config: TrackingPublicConfig },
+): string | null {
+  if (resolved.hasD1Row) {
+    return resolved.config.google_ads_id && resolved.config.google_ads_conv_primary
+      ? `${resolved.config.google_ads_id}/${resolved.config.google_ads_conv_primary}`
+      : null;
   }
   const id = (env.GOOGLE_ADS_ID ?? '').trim();
   const label = (env.GOOGLE_ADS_CONVERSION_LABEL ?? '').trim();
@@ -300,10 +302,11 @@ async function handleStats(
     }
   }
 
-  const [{ source, config }, tracking] = await Promise.all([
+  const [{ source, config }, resolvedTracking] = await Promise.all([
     loadCampaignConfig(env, ctx, fetchImpl),
     resolveEffectiveTracking(env),
   ]);
+  const tracking = resolvedTracking.config;
   let deltaSen = 0;
   let billplzSen = 0;
   let manualSen = 0;
@@ -635,7 +638,7 @@ async function handleReceipt(
     return jsonResponse({ error: 'Rekod sumbangan tidak ditemui.' }, 404, { 'Cache-Control': 'no-store' });
   }
 
-  const tracking = await resolveEffectiveTracking(env);
+  const resolvedTracking = await resolveEffectiveTracking(env);
   const responsePayload: ReceiptApiResponse = {
     bill_id: record.billplz_bill_id,
     status: record.status,
@@ -647,8 +650,8 @@ async function handleReceipt(
     niat_name: record.niat_name,
     paid_at: record.paid_at,
     ads_conversion_send_to:
-      record.status === 'paid' ? buildAdsConversionSendTo(env, tracking) : null,
-    tracking,
+      record.status === 'paid' ? buildAdsConversionSendTo(env, resolvedTracking) : null,
+    tracking: resolvedTracking.config,
   };
 
   return jsonResponse(responsePayload, 200, { 'Cache-Control': 'no-store' });
