@@ -69,10 +69,9 @@ const orgJsonLd = {
     <link rel="stylesheet" href="/styles.css" />
 
     <script type="application/ld+json" set:html={JSON.stringify(orgJsonLd)} />
-    <script async src={`https://www.googletagmanager.com/gtag/js?id=${INSTITUTION.googleAdsId}`}></script>
-    <script is:inline src="/scripts/gtag-init.js" defer></script>
   </head>
   <body class="min-h-screen bg-[#fbfbf9] text-slate-900 antialiased selection:bg-teal-100 selection:text-indigo-950">
     <slot />
+    <script src="../scripts/srai-tracker.ts"></script>
   </body>
 </html>

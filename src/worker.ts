@@ -4,8 +4,20 @@ import {
   isAllowedGoogleRedirectUrl,
   isAllowedGoogleSheetUrl,
   parseAndSanitizeConfigCsv,
+  parseCampaignConfigFromMap,
   type CampaignConfig,
 } from './lib/config.ts';
+import {
+  EMPTY_TRACKING_CONFIG,
+  loadD1SiteConfigMap,
+  loadD1TrackingConfigAuthoritative,
+  recordFunnelEventD1,
+  resolveCampaignAttribution,
+  sanitizeAttribution,
+  validateTrackingPublicConfig,
+  type DanasraiFunnelEvent,
+  type TrackingPublicConfig,
+} from './lib/marketing.ts';
 import { validateDonationInput } from './lib/validation.ts';
 import {
   createBillplzBill,
@@ -26,13 +38,14 @@ import {
 } from './lib/donations-repo.ts';
 
 export interface StatsApiResponse {
-  source: 'sheet' | 'fallback';
+  source: 'd1' | 'sheet' | 'fallback';
   collected_rm: number;
   target_rm: number;
   progress_pct: number;
   remaining_rm: number;
   physical_progress_pct: number;
   billplz_delta_rm: number;
+  manual_delta_rm: number;
   billplz_donor_count: number;
   lot_price_rm: number;
   fpx_tip_rm: number;
@@ -41,6 +54,7 @@ export interface StatsApiResponse {
   banner_text: string;
   last_updated_label: string;
   supporters: PublicSupporter[];
+  tracking: TrackingPublicConfig;
 }
 
 export interface ReceiptApiResponse {
@@ -54,14 +68,23 @@ export interface ReceiptApiResponse {
   niat_name: string | null;
   paid_at: string | null;
   ads_conversion_send_to: string | null;
+  tracking: TrackingPublicConfig;
 }
 
 const MAX_CSV_BYTES = 64 * 1024;
 const MAX_DONATE_JSON_BYTES = 8 * 1024;
+const MAX_TRACK_JSON_BYTES = 2 * 1024;
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_REDIRECTS = 3;
 const SHEET_EDGE_CACHE_TTL = 1800;
 const STATS_EDGE_CACHE_TTL = 60;
+const D1_STATS_EDGE_CACHE_TTL = 15;
+const ALLOWED_TRACK_EVENTS = new Set<DanasraiFunnelEvent>([
+  'page_view',
+  'select_amount',
+  'begin_checkout',
+  'manual_intent',
+]);
 const SHEET_CACHE_KEY_URL = 'https://infaq.danasrai.com/__internal/sheet-config';
 const STATS_CACHE_KEY_URL = 'https://infaq.danasrai.com/api/stats';
 
@@ -172,7 +195,12 @@ async function loadCampaignConfig(
   env: Env,
   ctx: ExecutionContext,
   fetchImpl: typeof fetch,
-): Promise<{ source: 'sheet' | 'fallback'; config: CampaignConfig }> {
+): Promise<{ source: 'd1' | 'sheet' | 'fallback'; config: CampaignConfig }> {
+  const d1Map = await loadD1SiteConfigMap(env.DB, 'danasrai');
+  if (d1Map) {
+    return { source: 'd1', config: parseCampaignConfigFromMap(d1Map) };
+  }
+
   const sheetUrl = (env.GOOGLE_SHEET_CSV_URL ?? '').trim();
   if (!sheetUrl) {
     return { source: 'fallback', config: DEFAULT_CAMPAIGN_CONFIG };
@@ -213,7 +241,34 @@ async function loadCampaignConfig(
   }
 }
 
-function buildAdsConversionSendTo(env: Env): string | null {
+async function resolveEffectiveTracking(
+  env: Env,
+): Promise<{ hasD1Row: boolean; config: TrackingPublicConfig }> {
+  const d1 = await loadD1TrackingConfigAuthoritative(env.DB, 'danasrai');
+  if (d1.hasRow) {
+    return { hasD1Row: true, config: d1.config };
+  }
+  const envId = (env.GOOGLE_ADS_ID ?? '').trim();
+  const envLabel = (env.GOOGLE_ADS_CONVERSION_LABEL ?? '').trim();
+  if (envId) {
+    const validated = validateTrackingPublicConfig({
+      google_ads_id: envId,
+      google_ads_conv_primary: envLabel || null,
+    });
+    if (validated.ok) return { hasD1Row: false, config: validated.data };
+  }
+  return { hasD1Row: false, config: { ...EMPTY_TRACKING_CONFIG } };
+}
+
+function buildAdsConversionSendTo(
+  env: Env,
+  resolved: { hasD1Row: boolean; config: TrackingPublicConfig },
+): string | null {
+  if (resolved.hasD1Row) {
+    return resolved.config.google_ads_id && resolved.config.google_ads_conv_primary
+      ? `${resolved.config.google_ads_id}/${resolved.config.google_ads_conv_primary}`
+      : null;
+  }
   const id = (env.GOOGLE_ADS_ID ?? '').trim();
   const label = (env.GOOGLE_ADS_CONVERSION_LABEL ?? '').trim();
   if (!id || !label) return null;
@@ -247,8 +302,14 @@ async function handleStats(
     }
   }
 
-  const { source, config } = await loadCampaignConfig(env, ctx, fetchImpl);
+  const [{ source, config }, resolvedTracking] = await Promise.all([
+    loadCampaignConfig(env, ctx, fetchImpl),
+    resolveEffectiveTracking(env),
+  ]);
+  const tracking = resolvedTracking.config;
   let deltaSen = 0;
+  let billplzSen = 0;
+  let manualSen = 0;
   let donorCount = 0;
   let supporters: PublicSupporter[] = [];
 
@@ -256,6 +317,8 @@ async function handleStats(
     if (env.DB) {
       const live = await getLiveDonationStats(env.DB, config.base_cutoff_utc);
       deltaSen = live.delta_sen;
+      billplzSen = live.billplz_delta_sen;
+      manualSen = live.manual_delta_sen;
       donorCount = live.donor_count;
       supporters = live.supporters;
     }
@@ -271,7 +334,8 @@ async function handleStats(
   const baseSen = Math.round(config.base_collected_rm * 100);
   const collectedSen = baseSen + deltaSen;
   const collectedRm = Number((collectedSen / 100).toFixed(2));
-  const deltaRm = Number((deltaSen / 100).toFixed(2));
+  const billplzDeltaRm = Number((billplzSen / 100).toFixed(2));
+  const manualDeltaRm = Number((manualSen / 100).toFixed(2));
   const remainingRm = Number(Math.max(0, config.target_rm - collectedRm).toFixed(2));
   const progressPct =
     config.target_rm > 0
@@ -285,7 +349,8 @@ async function handleStats(
     progress_pct: progressPct,
     remaining_rm: remainingRm,
     physical_progress_pct: config.physical_progress_pct,
-    billplz_delta_rm: deltaRm,
+    billplz_delta_rm: billplzDeltaRm,
+    manual_delta_rm: manualDeltaRm,
     billplz_donor_count: donorCount,
     lot_price_rm: config.lot_price_rm,
     fpx_tip_rm: config.fpx_tip_rm,
@@ -294,10 +359,12 @@ async function handleStats(
     banner_text: config.banner_text,
     last_updated_label: config.last_updated_label,
     supporters,
+    tracking,
   };
 
+  const edgeTtl = source === 'd1' ? D1_STATS_EDGE_CACHE_TTL : STATS_EDGE_CACHE_TTL;
   const response = jsonResponse(payload, 200, {
-    'Cache-Control': `public, max-age=30, s-maxage=${STATS_EDGE_CACHE_TTL}, stale-while-revalidate=120`,
+    'Cache-Control': `public, max-age=15, s-maxage=${edgeTtl}, stale-while-revalidate=30`,
   });
 
   if (cache) {
@@ -389,7 +456,19 @@ async function handleDonate(
       fetchImpl,
     );
 
+    const enrichedAttr = await resolveCampaignAttribution(env.DB, validated.data.attribution);
+    validated.data.attribution = enrichedAttr;
+
     await createPendingDonation(env.DB, bill.id, bill.url, validated.data, now().toISOString());
+    await recordFunnelEventD1(
+      env.DB,
+      'danasrai',
+      'bill_created',
+      '_all',
+      validated.data.donation_sen,
+      enrichedAttr,
+      now(),
+    ).catch(() => {});
 
     return jsonResponse(
       { bill_id: bill.id, checkout_url: bill.url },
@@ -559,6 +638,7 @@ async function handleReceipt(
     return jsonResponse({ error: 'Rekod sumbangan tidak ditemui.' }, 404, { 'Cache-Control': 'no-store' });
   }
 
+  const resolvedTracking = await resolveEffectiveTracking(env);
   const responsePayload: ReceiptApiResponse = {
     bill_id: record.billplz_bill_id,
     status: record.status,
@@ -569,10 +649,74 @@ async function handleReceipt(
     niat_type: record.niat_type,
     niat_name: record.niat_name,
     paid_at: record.paid_at,
-    ads_conversion_send_to: record.status === 'paid' ? buildAdsConversionSendTo(env) : null,
+    ads_conversion_send_to:
+      record.status === 'paid' ? buildAdsConversionSendTo(env, resolvedTracking) : null,
+    tracking: resolvedTracking.config,
   };
 
   return jsonResponse(responsePayload, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleTrack(
+  request: Request,
+  env: Env,
+  now: () => Date,
+): Promise<Response> {
+  if (request.method !== 'POST') {
+    return jsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'POST' });
+  }
+
+  const reqOrigin = request.headers.get('Origin');
+  const expectedOrigin = new URL(request.url).origin;
+  if (reqOrigin && reqOrigin !== expectedOrigin) {
+    return jsonResponse({ error: 'Forbidden origin' }, 403, { 'Cache-Control': 'no-store' });
+  }
+
+  let rawBody = '';
+  try {
+    rawBody = await readBoundedText(new Response(request.body), MAX_TRACK_JSON_BYTES);
+  } catch {
+    return jsonResponse({ error: 'Payload too large' }, 413, { 'Cache-Control': 'no-store' });
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400, { 'Cache-Control': 'no-store' });
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return jsonResponse({ error: 'Invalid payload' }, 400, { 'Cache-Control': 'no-store' });
+  }
+
+  const body = parsed as Record<string, unknown>;
+  const eventName = typeof body.event_name === 'string' ? body.event_name.trim() : '';
+  if (!ALLOWED_TRACK_EVENTS.has(eventName as DanasraiFunnelEvent)) {
+    return jsonResponse({ error: 'Disallowed event_name' }, 400, { 'Cache-Control': 'no-store' });
+  }
+
+  const metaKey =
+    typeof body.meta_key === 'string' && /^[a-z0-9_-]{1,32}$/.test(body.meta_key.trim())
+      ? body.meta_key.trim()
+      : '_all';
+
+  if (env.DB) {
+    try {
+      const attr = await resolveCampaignAttribution(env.DB, sanitizeAttribution(body.attribution));
+      await recordFunnelEventD1(env.DB, 'danasrai', eventName, metaKey, 0, attr, now());
+    } catch {
+      // Fail-safe: tracking errors never disrupt visitor UX
+    }
+  }
+
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...API_SECURITY_HEADERS,
+      'Cache-Control': 'no-store',
+    },
+  });
 }
 
 export function createWorkerHandler(deps?: {
@@ -591,6 +735,9 @@ export function createWorkerHandler(deps?: {
       }
       if (url.pathname === '/api/donate') {
         return handleDonate(request, env, ctx, fetchImpl, now);
+      }
+      if (url.pathname === '/api/track') {
+        return handleTrack(request, env, now);
       }
       if (url.pathname === '/api/billplz/callback') {
         return handleBillplzCallback(request, env, ctx, fetchImpl, now);

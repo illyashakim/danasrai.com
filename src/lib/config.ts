@@ -171,53 +171,43 @@ export function parseCsvRows(csvText: string): string[][] {
   return rows;
 }
 
-export function parseAndSanitizeConfigCsv(csvText: string): CampaignConfig {
-  const rows = parseCsvRows(csvText);
-  const map = new Map<string, string>();
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if (!row || row.length < 2) continue;
-    const key = row[0].trim().toLowerCase();
-    if (!key || key === 'key') continue;
-    map.set(key, row[1].trim());
-  }
-
-  const rawCutoff = map.get('base_cutoff_iso');
+export function parseCampaignConfigFromMap(record: Record<string, string>): CampaignConfig {
+  const get = (k: string): string | undefined => record[k];
+  const rawCutoff = get('base_cutoff_iso');
   const parsedCutoff = rawCutoff ? toUtcIso(rawCutoff) : null;
-  const rawUrgency = map.get('urgency_text');
-  const rawBannerActive = map.get('banner_active');
-  const rawBannerText = map.get('banner_text');
-  const rawUpdated = map.get('last_updated_label');
+  const rawUrgency = get('urgency_text');
+  const rawBannerActive = get('banner_active');
+  const rawBannerText = get('banner_text');
+  const rawUpdated = get('last_updated_label');
 
   return {
     base_collected_rm: parseBoundedNumber(
-      map.get('base_collected_rm'),
+      get('base_collected_rm'),
       0,
       100_000_000,
       DEFAULT_CAMPAIGN_CONFIG.base_collected_rm,
     ),
     base_cutoff_utc: parsedCutoff ?? DEFAULT_CAMPAIGN_CONFIG.base_cutoff_utc,
     target_rm: parseBoundedNumber(
-      map.get('target_rm'),
+      get('target_rm'),
       1000,
       100_000_000,
       DEFAULT_CAMPAIGN_CONFIG.target_rm,
     ),
     physical_progress_pct: parseBoundedNumber(
-      map.get('physical_progress_pct'),
+      get('physical_progress_pct'),
       0,
       100,
       DEFAULT_CAMPAIGN_CONFIG.physical_progress_pct,
     ),
     lot_price_rm: parseBoundedNumber(
-      map.get('lot_price_rm'),
+      get('lot_price_rm'),
       10,
       10_000,
       DEFAULT_CAMPAIGN_CONFIG.lot_price_rm,
     ),
     fpx_tip_rm: parseBoundedNumber(
-      map.get('fpx_tip_rm'),
+      get('fpx_tip_rm'),
       0,
       10,
       DEFAULT_CAMPAIGN_CONFIG.fpx_tip_rm,
@@ -239,4 +229,19 @@ export function parseAndSanitizeConfigCsv(csvText: string): CampaignConfig {
         ? sanitizeConfigText(rawUpdated, 60)
         : DEFAULT_CAMPAIGN_CONFIG.last_updated_label,
   };
+}
+
+export function parseAndSanitizeConfigCsv(csvText: string): CampaignConfig {
+  const rows = parseCsvRows(csvText);
+  const record: Record<string, string> = {};
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || row.length < 2) continue;
+    const key = row[0].trim().toLowerCase();
+    if (!key || key === 'key') continue;
+    record[key] = row[1].trim();
+  }
+
+  return parseCampaignConfigFromMap(record);
 }

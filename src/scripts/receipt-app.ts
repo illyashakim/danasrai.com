@@ -1,3 +1,6 @@
+import type { TrackingPublicConfig } from '../lib/marketing.ts';
+import { initTrackingFromApi } from './srai-tracker.ts';
+
 declare global {
   interface Window {
     dataLayer?: unknown[];
@@ -16,6 +19,7 @@ interface ReceiptResponse {
   niat_name: string | null;
   paid_at: string | null;
   ads_conversion_send_to: string | null;
+  tracking?: TrackingPublicConfig;
 }
 
 const SHARE_TEXT =
@@ -144,6 +148,7 @@ async function initReceipt(): Promise<void> {
     document.getElementById('receipt-loading')?.classList.add('hidden');
     document.getElementById('receipt-verified')?.classList.remove('hidden');
 
+    initTrackingFromApi(receipt.tracking);
     fireGoogleAdsConversionOnce(receipt);
   } catch {
     showFallback('Ralat sambungan semasa mengesahkan resit. Sila muat semula halaman ini sebentar lagi.');
